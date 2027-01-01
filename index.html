@@ -1216,6 +1216,41 @@
   border-radius: 999px; animation: aiSpin 0.8s linear infinite; display: inline-block;
 }
 @keyframes aiSpin { to { transform: rotate(360deg); } }
+.week-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: linear-gradient(90deg, rgba(52,211,153,0.14), rgba(212,175,99,0.10));
+  border: 1px solid rgba(52,211,153,0.42);
+  border-radius: 10px; padding: 8px 11px; margin-bottom: 10px;
+  font-size: 11.5px; color: #d1fae5;
+  animation: weekFlash 0.6s ease-out;
+}
+@keyframes weekFlash { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+.reply-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: rgba(212,175,99,0.16); border: 1px solid rgba(212,175,99,0.45); color: var(--gold);
+}
+.tray-item.interactive { cursor: pointer; transition: border-color 0.15s ease, transform 0.12s ease; text-align: left; width: 100%; display: block; }
+.tray-item.interactive:active { transform: scale(0.99); }
+.tray-item.reply-needed { border-color: rgba(212,175,99,0.58); box-shadow: 0 0 0 1px rgba(212,175,99,0.12) inset; }
+.tray-item.replied { opacity: 0.72; border-color: rgba(52,211,153,0.3); }
+.tray-tag.reply { background: rgba(212,175,99,0.18); color: var(--gold); border: 1px solid rgba(212,175,99,0.45); }
+.tray-tag.replied { background: rgba(52,211,153,0.15); color: var(--emerald); border: 1px solid rgba(52,211,153,0.38); }
+.tap-hint {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10.5px; font-weight: 700; color: #111; background: var(--gold);
+  padding: 2px 7px; border-radius: 999px;
+}
+.briefing-choice-card {
+  width: 100%; text-align: left; background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 4px; cursor: pointer; color: inherit;
+}
+.briefing-choice-card:hover, .briefing-choice-card:active { border-color: rgba(212,175,99,0.65); background: rgba(212,175,99,0.07); }
+.briefing-choice-kind { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: var(--gold); text-transform: uppercase; }
+.briefing-choice-text { font-size: 13px; color: #f3f4f6; line-height: 1.35; }
+.briefing-choice-fx { font-size: 11px; color: var(--emerald); font-weight: 600; }
+.briefing-choice-fx.neg { color: #fca5a5; }
 </style>
 </head>
 <body>
@@ -2217,6 +2252,97 @@
         { key: 'B', label: 'Release Strategic Fuel Reserves', meta: 'Holds inflation flat · -1.0B value', fx: { inflation: -0.2, treasury: -1.0, approval: 1 } },
         { key: 'C', label: 'Broker Immediate Emergency Summit', meta: '+8 ally rel · +0.3% inflation meanwhile', fx: { leaderRel: 8, inflation: 0.3 } }
       ]
+    },
+    {
+      title: 'ASSASSINATION ATTEMPT ON YOUR LIFE',
+      desc: 'Gunfire and an explosive device struck your motorcade outside headquarters! You survived behind armored glass, two guards were injured, and security suspects an inside leak.',
+      choices: [
+        { key: 'A', label: 'Total Lockdown & Purge Inner Security', meta: '-2.0B · +10 loyalty · +12 tension · arrests plotters', fx: { treasury: -2.0, loyalty: 10, tension: 12, sleaze: -2, approval: 2, timer: { name: 'Assassination Inquiry & Purge', category: 'Security', turns: 2, total: 2, desc: 'Tracing inside collaborators behind the attempt on your life.' } } },
+        { key: 'B', label: 'Deliver Defiant Live National Address', meta: '+6% approval · +4% poll · risky exposure', fx: { approval: 6, poll: 4, tension: 6 } },
+        { key: 'C', label: 'Invoke Emergency Powers & Retaliate', meta: 'DEFCON -1 · +4% approval · +3 sleaze backlash', fx: { defcon: -1, approval: 4, sleaze: 3, tension: 18, loyalty: 6 } }
+      ]
+    }
+  ];
+
+  // Rich interactive events added to THIS WEEK — critical ones require a reply before advancing!
+  const WEEKLY_EVENTS = [
+    {
+      cat: 'Urgent',
+      tag: 'URGENT',
+      replyRequired: true,
+      sender: 'Chief Whip',
+      title: 'Backbencher gives pointed interview about cabinet',
+      body: 'A prominent backbench MP told journalists they were “surprised” not to be included in your team and hinted at “strong views” about the direction of the government. Their faction is watching closely.',
+      choices: [
+        { kind: 'ACTION · OFFER JUNIOR ROLE', label: 'Offer them a junior minister role as consolation.', fxText: 'Loyalty +4 · Sleaze +1', fx: { loyalty: 4, sleaze: 1 } },
+        { kind: 'EMPATHY · CALL PERSONALLY', label: 'Phone them directly to explain your reasoning.', fxText: 'Loyalty +5 · Approval +1', fx: { loyalty: 5, approval: 1 } },
+        { kind: 'DEFLECT · IGNORE IT', label: 'Stay silent — they will fall in line once bills pass.', fxText: 'Loyalty -3 · Approval +1', neg: true, fx: { loyalty: -3, approval: 1 } }
+      ]
+    },
+    {
+      cat: 'Cabinet',
+      tag: 'URGENT',
+      replyRequired: true,
+      sender: 'Finance Ministry',
+      title: 'How soon should we present the Budget?',
+      body: 'Your finance team is ready to draft the next fiscal package. Moving fast projects momentum but leaves less time to cost every promise; taking longer shows discipline but risks looking hesitant.',
+      choices: [
+        { kind: 'DIRECT · MOVE FAST (3 WEEKS)', label: 'Set the direction now — momentum over polish.', fxText: 'Approval +2 · Inflation +0.2%', fx: { approval: 2, inflation: 0.2 } },
+        { kind: 'ACTION · MEASURED PACE (4 WEEKS)', label: 'Give the Treasury time to cost everything properly.', fxText: 'Debt Rating +2 · Growth +0.1%', fx: { debtRating: 2, growth: 0.1 } },
+        { kind: 'EMPATHY · DELIBERATE (6 WEEKS)', label: 'Build a coalition-tested package with full scrutiny.', fxText: 'Loyalty +4 · Approval -1', fx: { loyalty: 4, approval: -1 } }
+      ]
+    },
+    {
+      cat: 'Media',
+      tag: 'URGENT',
+      replyRequired: true,
+      sender: 'Headquarters Press Desk',
+      title: 'Infrastructure cost overrun sparks scrap calls',
+      body: 'A leaked review shows flagship rail and energy corridor costs surging 28% above forecast. Opposition MPs and morning papers are demanding you cancel the project immediately.',
+      choices: [
+        { kind: 'ACTION · CAP & AUDIT COSTS', label: 'Freeze contractor bonuses and launch a rapid cost audit.', fxText: 'Sleaze -2 · Approval +2 · -0.5B', fx: { sleaze: -2, approval: 2, treasury: -0.5 } },
+        { kind: 'DIRECT · BACK THE PROJECT', label: 'Double down publicly — promise completion on schedule.', fxText: 'Growth +0.3% · -2.0B · Approval -1', neg: true, fx: { growth: 0.3, treasury: -2.0, approval: -1 } },
+        { kind: 'DEFLECT · PAUSE PHASE II', label: 'Pause the most expensive leg to protect the deficit.', fxText: 'Treasury +2.5B · Approval -3', neg: true, fx: { treasury: 2.5, approval: -3 } }
+      ]
+    },
+    {
+      cat: 'Urgent',
+      tag: 'URGENT',
+      replyRequired: true,
+      sender: 'National Security Adviser',
+      title: '⚠ Credible assassination plot against you detected',
+      body: 'Counter-intelligence intercepted encrypted messages naming your headquarters and travel schedule. A rogue cell is preparing a targeted strike — either a poisoned briefing, drone attack, or motorcade ambush.',
+      isAssassination: true,
+      choices: [
+        { kind: 'ACTION · SECRET STING & ARRESTS', label: 'Run a covert sting, arrest the cell, and tighten your detail.', fxText: 'Loyalty +6 · Sleaze -1 · -1.5B · Tension +5', fx: { loyalty: 6, sleaze: -1, treasury: -1.5, tension: 5, approval: 2 } },
+        { kind: 'DIRECT · DEFIANT PUBLIC RALLY', label: 'Refuse to hide — appear live before the nation.', fxText: 'Approval +5 · Poll +3 · High Security Risk', fx: { approval: 5, poll: 3, tension: 8 } },
+        { kind: 'DEFLECT · GO UNDERGROUND', label: 'Cancel public travel and govern from the secure bunker.', fxText: 'DEFCON -1 · Approval -3 · Loyalty +3', neg: true, fx: { defcon: -1, approval: -3, loyalty: 3 } }
+      ]
+    },
+    {
+      cat: 'Meetings',
+      tag: 'URGENT',
+      replyRequired: true,
+      sender: 'Justice & Prisons Desk',
+      title: 'Overcrowding warning: facilities past critical line',
+      body: 'Officials report detention capacity has crossed the red threshold. Courts warn of emergency delays and unions threaten walkouts unless you act this week.',
+      choices: [
+        { kind: 'ACTION · FAST-TRACK EXPANSION', label: 'Approve modular facility funding and court backlog relief.', fxText: 'Approval +2 · -1.2B', fx: { approval: 2, treasury: -1.2 } },
+        { kind: 'EMPATHY · EARLY RELEASE REVIEW', label: 'Expand supervised release for non-violent offenders.', fxText: 'Treasury +0.8B · Approval -2', neg: true, fx: { treasury: 0.8, approval: -2 } },
+        { kind: 'DEFLECT · ORDER TASK FORCE', label: 'Appoint a cross-party review to report next quarter.', fxText: 'Loyalty +1 · Approval -1', fx: { loyalty: 1, approval: -1 } }
+      ]
+    },
+    {
+      cat: 'Media',
+      tag: 'MEDIA',
+      replyRequired: false,
+      sender: 'Chief Whip',
+      title: '“A few things you should know about the party”',
+      body: 'The Chief Whip has requested twenty minutes to brief you on rising faction whispers and upcoming committee votes.',
+      choices: [
+        { kind: 'ACTION · HEAR THEM OUT', label: 'Meet privately and note the rebels’ key grievances.', fxText: 'Loyalty +3', fx: { loyalty: 3 } },
+        { kind: 'DEFLECT · SEND DEPUTY', label: 'Delegate the meeting and focus on urgent bills.', fxText: 'Loyalty -1 · Growth +0.1%', fx: { loyalty: -1, growth: 0.1 } }
+      ]
     }
   ];
 
@@ -2428,7 +2554,24 @@
       setView('home');
       return;
     }
+    const pendingReplies = (state.inTray || []).filter(i => i.replyRequired && !i.replied);
+    if (pendingReplies.length > 0) {
+      showToast(`Reply to ${pendingReplies.length} urgent briefing${pendingReplies.length===1?'':'s'} in THIS WEEK first!`);
+      trayFilter = 'All';
+      currentView = 'home';
+      render();
+      try { window.scrollTo(0, 0); } catch (_) {}
+      return;
+    }
+
     advanceDate();
+
+    // Age existing THIS WEEK items
+    (state.inTray || []).forEach(item => {
+      if (!item.ageWeeks) item.ageWeeks = item.age === 'now' || item.age === 'new' ? 1 : (parseInt(item.age, 10) || 1);
+      else item.ageWeeks += 1;
+      item.age = `${item.ageWeeks}w`;
+    });
 
     // Tick active timers
     const completed = [];
@@ -2451,7 +2594,7 @@
         w.progress = Math.min(100, w.progress + (w.mode === 'Allied' ? 12 : 9));
         if (w.progress >= 100) {
           w.status = 'Operational';
-          state.inTray.unshift({ id: 'w_' + Date.now(), tag: 'OUTCOME', cat: 'Cabinet', title: `Weapon Deployed: ${w.name}`, meta: `${w.mode} R&D completed`, age: 'now' });
+          state.inTray.unshift({ id: 'w_' + Date.now(), tag: 'OUTCOME', cat: 'Cabinet', title: `Weapon Deployed: ${w.name}`, meta: `${w.mode} R&D completed`, age: 'new', ageWeeks: 0 });
         }
       }
     });
@@ -2481,21 +2624,61 @@
     // Possible low-loyalty alert
     const lowCab = state.cabinet.find(c => c.loyalty < 45);
     if (lowCab) {
-      state.inTray.unshift({ id: 'lk_' + Date.now(), tag: 'URGENT', cat: 'Urgent', title: `Loyalty Alert: ${lowCab.name} (${lowCab.loyalty}%)`, meta: `${lowCab.role} · Leak/coup risk rising`, age: 'now' });
+      state.inTray.unshift({ id: 'lk_' + Date.now(), tag: 'URGENT', cat: 'Urgent', title: `Loyalty Alert: ${lowCab.name} (${lowCab.loyalty}%)`, meta: `${lowCab.role} · Leak/coup risk rising`, age: 'new', ageWeeks: 0 });
     }
 
-    // Black Swan chance (higher on Brutal)
+    // Spawn 1 fresh THIS WEEK interactive briefing (higher assassination plot risk when unstable)
+    const highRisk = s.sleaze >= 8 || s.tension >= 60 || !!lowCab;
+    const assasPlotChance = highRisk ? 0.24 : 0.08;
+    let evTemplate;
+    if (Math.random() < assasPlotChance) {
+      evTemplate = WEEKLY_EVENTS.find(e => e.isAssassination);
+    } else {
+      const normalPool = WEEKLY_EVENTS.filter(e => !e.isAssassination);
+      evTemplate = normalPool[(state.turn + Math.floor(Math.random() * normalPool.length)) % normalPool.length];
+    }
+    if (evTemplate) {
+      state.inTray.unshift({
+        id: 'ev_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        tag: evTemplate.tag,
+        cat: evTemplate.cat,
+        sender: evTemplate.sender,
+        title: evTemplate.title,
+        meta: `${evTemplate.sender} · ${evTemplate.replyRequired ? 'Decision required to advance' : 'Briefing update'}`,
+        body: evTemplate.body,
+        choices: evTemplate.choices,
+        replyRequired: !!evTemplate.replyRequired,
+        replied: false,
+        isAssassination: !!evTemplate.isAssassination,
+        age: 'new',
+        ageWeeks: 0
+      });
+    }
+    if (state.inTray.length > 24) state.inTray = state.inTray.slice(0, 24);
+
+    // Clear week-advanced confirmation banner
+    state.lastWeekBanner = {
+      turn: state.turn,
+      date: `${state.date.day} ${MONTHS[state.date.month]} ${state.date.year}`,
+      summary: `${completed.length ? `${completed.length} op${completed.length===1?'':'s'} completed · ` : ''}1 new briefing${evTemplate?.replyRequired ? ' (reply needed)' : ''}`
+    };
+
+    // Black Swan chance (higher on Brutal; includes Assassination Attempt on your life)
     const bsChance = state.settings.difficulty === 'Brutal' ? 0.38 : state.settings.difficulty === 'Sandbox' ? 0.14 : 0.24;
     if (Math.random() < bsChance) {
-      const pick = BLACK_SWANS[Math.floor(Math.random() * BLACK_SWANS.length)];
+      const assasIdx = BLACK_SWANS.findIndex(x => x.title.includes('ASSASSINATION'));
+      const pick = (highRisk && assasIdx !== -1 && Math.random() < 0.35)
+        ? BLACK_SWANS[assasIdx]
+        : BLACK_SWANS[Math.floor(Math.random() * BLACK_SWANS.length)];
       state.blackSwan = JSON.parse(JSON.stringify(pick));
-      showToast('⚠ BLACK SWAN INTERRUPT!');
+      showToast(pick.title.includes('ASSASSINATION') ? '🚨 ASSASSINATION ATTEMPT ON YOU!' : '⚠ BLACK SWAN INTERRUPT!');
     } else {
-      showToast(`Advanced to ${state.settings.timeStep.toUpperCase()} ${state.turn}`);
+      showToast(`✓ Advanced to ${state.settings.timeStep.toUpperCase()} ${state.turn} · ${state.date.day} ${MONTHS[state.date.month].slice(0,3)}`);
     }
 
     saveState();
     render();
+    try { window.scrollTo(0, 0); } catch (_) {}
   }
 
   /* ==================== HYBRID FREE-TEXT DIRECTIVE PARSER ==================== */
@@ -3208,11 +3391,63 @@
         <span class="cp-time">${esc(c.time)}</span>
       </button>`).join('');
 
+    const awaitingCount = state.inTray.filter(i => i.replyRequired && !i.replied).length;
     const filters = ['All', 'Urgent', 'Cabinet', 'Media', 'Meetings'];
-    const filteredTray = state.inTray.filter(i => trayFilter === 'All' || i.cat === trayFilter || (trayFilter==='Urgent' && i.tag==='URGENT'));
+    const filteredTray = state.inTray.filter(i => trayFilter === 'All' || i.cat === trayFilter || (trayFilter==='Urgent' && (i.tag==='URGENT' || (i.replyRequired && !i.replied))));
+
+    const weekBannerHtml = state.lastWeekBanner ? `
+      <div class="week-banner" id="weekAdvancedBanner">
+        <div>
+          <strong>✓ ${state.settings.timeStep.toUpperCase()} ${state.lastWeekBanner.turn} · ${esc(state.lastWeekBanner.date)}</strong>
+          <div style="font-size:10.5px; color:#a7f3d0;">${esc(state.lastWeekBanner.summary)}</div>
+        </div>
+        <span class="badge badge-emerald">NEW</span>
+      </div>` : '';
+
+    const thisWeekCard = `
+      <div class="card ${awaitingCount ? 'card-gold' : ''}" id="thisWeekCard">
+        <div class="card-label" style="align-items:center; flex-wrap:wrap; gap:6px;">
+          <span>THIS WEEK · ${state.settings.timeStep.toUpperCase()} ${state.turn} (${state.inTray.length})</span>
+          ${awaitingCount
+            ? `<span class="reply-pill">${awaitingCount} awaiting reply</span>`
+            : `<span class="badge badge-emerald">Ready to advance</span>`}
+        </div>
+        ${weekBannerHtml}
+        <div class="filter-pills">
+          ${filters.map(f => {
+            const cnt = f === 'All' ? state.inTray.length : state.inTray.filter(i => i.cat===f || (f==='Urgent'&&(i.tag==='URGENT'||(i.replyRequired&&!i.replied)))).length;
+            return `<button type="button" class="pill" data-tray-filter="${f}" aria-pressed="${trayFilter===f}">${f}${f==='All'||f==='Urgent'?` (${cnt})`:''}</button>`;
+          }).join('')}
+        </div>
+        ${filteredTray.slice(0, 10).map(item => {
+          const needsReply = item.replyRequired && !item.replied;
+          const isReplied = item.replyRequired && item.replied;
+          const hasChoices = Array.isArray(item.choices) && item.choices.length > 0;
+          const cls = needsReply ? 'reply-needed interactive' : isReplied ? 'replied interactive' : hasChoices ? 'interactive' : (item.tag==='URGENT'?'urgent':item.tag==='OUTCOME'?'outcome':'');
+          const tagCls = isReplied ? 'replied' : item.tag.toLowerCase();
+          return `
+            <div class="tray-item ${cls}" ${hasChoices ? `data-open-tray="${esc(item.id)}" role="button" tabindex="0"` : ''}>
+              <div class="tray-top">
+                <div class="row" style="gap:5px; flex-wrap:wrap;">
+                  <span class="tray-tag ${tagCls}">${esc(item.tag)}</span>
+                  ${needsReply ? `<span class="tray-tag reply">REPLY NEEDED</span>` : ''}
+                  ${isReplied ? `<span class="tray-tag replied">REPLIED</span>` : ''}
+                </div>
+                <span class="text-xs text-dim">${esc(item.age || 'new')}</span>
+              </div>
+              <div class="tray-title">${esc(item.title)}</div>
+              <div class="row-between" style="gap:8px; align-items:flex-end;">
+                <div class="tray-meta">${esc(item.meta)}</div>
+                ${needsReply ? `<span class="tap-hint">👆 Tap to reply</span>` : ''}
+              </div>
+            </div>`;
+        }).join('') || '<div class="text-xs text-dim">No files in this category.</div>'}
+      </div>`;
 
     return `
       ${bsHtml}
+      ${thisWeekCard}
+
       <div class="card">
         <div class="kpi-top-grid">
           <div class="kpi-col">
@@ -3280,26 +3515,6 @@
             <span class="cp-body"><span class="cp-sender">${d.who==='me'?'Order':'Exec'}:</span> <span class="cp-msg">${esc(d.text)}</span></span>
             <span class="cp-time">${esc(d.time)}</span>
           </button>`).join('') || '<div class="text-xs text-dim">No directives issued yet. Open Chat to type an executive order.</div>'}
-      </div>
-
-      <div class="card">
-        <div class="card-label"><span>In Tray — Priority Files (${state.inTray.length})</span></div>
-        <div class="filter-pills">
-          ${filters.map(f => {
-            const cnt = f === 'All' ? state.inTray.length : state.inTray.filter(i => i.cat===f || (f==='Urgent'&&i.tag==='URGENT')).length;
-            return `<button type="button" class="pill" data-tray-filter="${f}" aria-pressed="${trayFilter===f}">${f}${f==='All'||f==='Urgent'?` (${cnt})`:''}</button>`;
-          }).join('')}
-        </div>
-        ${filteredTray.slice(0, 8).map(item => `
-          <div class="tray-item ${item.tag==='URGENT'?'urgent':item.tag==='OUTCOME'?'outcome':''}">
-            <div class="tray-top">
-              <span class="tray-tag ${item.tag.toLowerCase()}">${esc(item.tag)}</span>
-              <span class="text-xs text-dim">${esc(item.age)}</span>
-            </div>
-            <div class="tray-title">${esc(item.title)}</div>
-            <div class="tray-meta">${esc(item.meta)}</div>
-          </div>
-        `).join('') || '<div class="text-xs text-dim">No files in this category.</div>'}
       </div>
     `;
   }
@@ -4045,6 +4260,57 @@
     // Tray filter pills
     document.querySelectorAll('[data-tray-filter]').forEach(el => {
       el.onclick = () => { trayFilter = el.dataset.trayFilter; render(); };
+    });
+
+    document.querySelectorAll('[data-open-tray]').forEach(el => {
+      el.onclick = () => {
+        const item = (state.inTray || []).find(x => x.id === el.dataset.openTray);
+        if (!item || !Array.isArray(item.choices) || !item.choices.length) return;
+        const bodyHtml = `
+          <div class="row wrap mb-2" style="gap:6px;">
+            <span class="tray-tag ${item.tag==='URGENT'?'urgent':item.tag.toLowerCase()}">${esc(item.tag)}</span>
+            ${item.sender ? `<span class="text-xs text-dim">· ${esc(item.sender)}</span>` : ''}
+            <span class="text-xs text-dim" style="margin-left:auto;">${esc(item.age || 'new')}</span>
+          </div>
+          <div style="font-size:15px; font-weight:800; color:#fff; margin-bottom:8px;">${esc(item.title)}</div>
+          <p style="font-size:13px; color:#d1d5db; line-height:1.45; margin-bottom:12px;">${esc(item.body || item.meta || '')}</p>
+          ${item.replied
+            ? `<div class="card-inset"><strong class="text-emerald">✓ Replied:</strong> <span class="text-xs">${esc(item.chosenLabel || 'Decision logged.')}</span></div>`
+            : `<div style="display:flex; flex-direction:column; gap:8px;">
+                ${item.choices.map((ch, idx) => `
+                  <button type="button" class="briefing-choice-card" data-brief-idx="${idx}">
+                    <span class="briefing-choice-kind">${esc(ch.kind || 'OPTION')}</span>
+                    <span class="briefing-choice-text">${esc(ch.label)}</span>
+                    <span class="briefing-choice-fx ${ch.neg ? 'neg' : ''}">${esc(ch.fxText || '')}</span>
+                  </button>
+                `).join('')}
+              </div>`
+          }`;
+        openActionDialog(
+          item.isAssassination ? '🚨 Security Emergency' : '📋 Briefing Decision',
+          bodyHtml,
+          `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Close</button>`,
+          (dlg) => {
+            dlg.querySelectorAll('[data-brief-idx]').forEach(btn => {
+              btn.onclick = () => {
+                const ch = item.choices[Number(btn.dataset.briefIdx)];
+                if (!ch) return;
+                if (ch.fx) applyFx(ch.fx, `${item.title.slice(0, 32)}: ${ch.kind || 'Decision'}`);
+                item.replied = true;
+                item.chosenLabel = `${ch.kind}: ${ch.label}`;
+                item.meta = `Replied · ${ch.fxText || 'Logged'}`;
+                state.headlines.unshift(item.isAssassination
+                  ? `SECURITY ALERT: ${state.leaderName || 'Leader'} responded to assassination plot — “${ch.kind}”.`
+                  : `${state.countryName.toUpperCase()} BRIEF: Decision made on “${item.title.slice(0, 44)}”.`);
+                dlg.close();
+                saveState();
+                render();
+                showToast(item.isAssassination ? 'Security response ordered!' : 'Briefing answered!');
+              };
+            });
+          }
+        );
+      };
     });
 
     // Department A/B/C choices
