@@ -2793,13 +2793,14 @@
       if (!ok) throw new Error(aiGM.errorMsg || 'Local AI model not ready.');
     }
     if (aiGM.engineType === 'webllm' && aiGM.webllmEngine) {
-      const req = {
+      // Omit response_format: { type: 'json_object' } to avoid WebLLM XGrammar crash
+      // ("Cannot pass non-string to std::string") on mobile/Qwen2.5-0.5B builds.
+      // extractGmJson() parses & repairs the JSON output reliably.
+      const resp = await aiGM.webllmEngine.chat.completions.create({
         messages,
-        temperature: 0.55,
+        temperature: jsonMode ? 0.35 : 0.6,
         max_tokens: maxTokens
-      };
-      if (jsonMode) req.response_format = { type: 'json_object' };
-      const resp = await aiGM.webllmEngine.chat.completions.create(req);
+      });
       return (resp?.choices?.[0]?.message?.content || '').trim();
     }
     if (aiGM.engineType === 'transformers' && aiGM.tfPipeline) {
