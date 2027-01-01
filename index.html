@@ -2821,37 +2821,73 @@
 
   function extractGmJson(raw) {
     if (!raw) return null;
-    const cleaned = String(raw).replace(/```json\s*/gi, '').replace(/```/g, '').trim();
-    const candidates = [cleaned];
+    const cleaned = String(raw)
+      .replace(/```json\s*/gi, '')
+      .replace(/```/g, '')
+      .trim();
     const start = cleaned.indexOf('{');
+    if (start === -1) return null;
     const end = cleaned.lastIndexOf('}');
-    if (start !== -1 && end > start) candidates.push(cleaned.slice(start, end + 1));
+    const baseSlice = end > start ? cleaned.slice(start, end + 1) : cleaned.slice(start);
+    const normalizeNums = (s) => s
+      // Fix unquoted numbers with unit suffixes like 156.25B, 49.375M, 3.8%, +5
+      .replace(/:\s*\+?(-?\d+(?:\.\d+)?)\s*[BMKbmk%]+(?=\s*[,}\]])/g, ': $1')
+      .replace(/,\s*([}\]])/g, '$1')
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2018\u2019]/g, "'");
+    const candidates = [cleaned, baseSlice, normalizeNums(baseSlice)];
+    // Attempt auto-closing truncated JSON if small model stopped early
+    if (end <= start) {
+      candidates.push(normalizeNums(baseSlice + '"}'));
+      candidates.push(normalizeNums(baseSlice + '}'));
+    }
     for (const c of candidates) {
-      try { return JSON.parse(c); } catch (_) {}
       try {
-        const fixed = c
-          .replace(/,\s*([}\]])/g, '$1')
-          .replace(/[\u201C\u201D]/g, '"')
-          .replace(/[\u2018\u2019]/g, "'");
-        return JSON.parse(fixed);
+        const obj = JSON.parse(c);
+        if (obj && typeof obj === 'object') return obj;
       } catch (_) {}
     }
     return null;
   }
 
+  function extractPlainReply(raw, fallbackText) {
+    const s = String(raw || '').trim();
+    if (!s) return fallbackText;
+    // Try pulling "reply" or "description" or "headline" string even from truncated/broken JSON
+    const keyMatch = s.match(/"(?:reply|description|response|message|headline)"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)/i);
+    if (keyMatch && keyMatch[1]) {
+      return keyMatch[1].replace(/\\n/g, ' ').replace(/\\"/g, '"').trim();
+    }
+    // If it looks like JSON or code fence, NEVER dump raw JSON syntax into the chat bubble
+    if (/```|^\s*\{|"\w+"\s*:/.test(s)) {
+      return fallbackText;
+    }
+    return s.slice(0, 420);
+  }
+
   function numDelta(v, min, max, decimals = 0) {
+    if (typeof v === 'string') v = v.replace(/[^0-9.\-]/g, '');
     const n = Number(v);
     if (!Number.isFinite(n)) return 0;
     const c = clamp(n, min, max);
     return decimals > 0 ? Number(c.toFixed(decimals)) : Math.round(c);
   }
 
-  async function executeDirective(text) {
+  let selectedDirectiveDeptId = 'auto';
+
+  async function executeDirective(text, forceDeptId = null) {
     const q = (text || '').trim();
     if (!q || aiGM.busy) return;
     if (!state.directiveLog) state.directiveLog = [];
 
-    state.directiveLog.push({ who: 'me', text: q, time: `Turn ${state.turn}` });
+    const targetId = forceDeptId || selectedDirectiveDeptId || 'auto';
+    const forcedDept = targetId !== 'auto' ? state.depts.find(d => d.id === targetId) : null;
+
+    state.directiveLog.push({
+      who: 'me',
+      text: forcedDept ? `[To ${forcedDept.name}] ${q}` : q,
+      time: `Turn ${state.turn}`
+    });
     if (state.directiveLog.length > 60) state.directiveLog = state.directiveLog.slice(-60);
     aiGM.busy = true;
     aiGM.pendingText = q;
@@ -2873,30 +2909,35 @@
       }
 
       const s = state.stats;
-      const deptSummary = state.depts.map(d => `${d.id}: ${d.name} (${d.minister})`).join('; ');
+      const deptIds = state.depts.map(d => d.id).join(', ');
+      const deptSummary = state.depts.map(d => `${d.id}=${d.name} (${d.minister})`).join('; ');
+      const targetLine = forcedDept
+        ? `Target ministry (MUST use): deptId="${forcedDept.id}" (${forcedDept.name}, ${forcedDept.minister})`
+        : `Choose the best matching deptId from: ${deptIds}`;
       const sysPrompt =
-        `You are the Game Master for SOVEREIGN, a political & grand strategy game. ` +
-        `Never use canned templates — evaluate the player's directive realistically under the nation's constitution and current crisis.\n` +
-        `Country: ${state.countryName} | Constitution: ${state.governance?.constitution || 'Charter'} | Political System: ${state.governance?.politicalSystem || 'Republic'} | Veto Rule: ${state.governance?.vetoRule || 'Majority'}\n` +
-        `Leader: ${state.leaderName || 'Executive'} | Party: ${state.party} | Difficulty: ${state.settings.difficulty}\n` +
-        `Stats: approval=${s.approval}%, treasury=${state.currency}${s.treasury}B, debtPct=${s.debtPct}%, inflation=${s.inflation}%, growth=${s.growth}%, sleaze=${s.sleaze}, defcon=${s.defcon}, tension=${s.tension}%\n` +
-        `Active ministries: ${deptSummary}\n` +
-        `Reply ONLY with a single JSON object (no markdown, no extra prose) with these exact keys:\n` +
-        `{"deptId":"<one active ministry id>","approval":<int -6..6>,"treasury":<num -10..15>,"debt":<int -5..8>,"inflation":<num -1..1.5>,"growth":<num -1..1.5>,"sleaze":<int -3..3>,"defcon":<int -1..1>,"tension":<int -15..20>,"loyalty":<int -10..10>,"timer":null or {"name":"<short>","category":"R&D|Military|Covert|Diplomacy|Reform","turns":<int 2..5>},"headline":"<short news headline>","reply":"<1-2 sentence in-character report from the minister>"}`;
+        `You are the Game Master for SOVEREIGN (${state.countryName}, ${state.governance?.constitution || 'Charter'}, party: ${state.party}, leader: ${state.leaderName || 'Executive'}).\n` +
+        `Stats: approval=${s.approval}, treasury=${s.treasury}, debtPct=${s.debtPct}, inflation=${s.inflation}, growth=${s.growth}, sleaze=${s.sleaze}, defcon=${s.defcon}, tension=${s.tension}.\n` +
+        `Ministries: ${deptSummary}\n` +
+        `${targetLine}\n` +
+        `Respond with ONLY valid JSON using plain numbers (NO letters like B/M/%, NO markdown fences):\n` +
+        `{"deptId":"<id>","approval":<int -6 to 6>,"treasury":<num -10 to 15>,"debt":<int -5 to 8>,"inflation":<num -1 to 1.5>,"growth":<num -1 to 1.5>,"sleaze":<int -3 to 3>,"defcon":<int -1 to 1>,"tension":<int -15 to 20>,"loyalty":<int -10 to 10>,"timer":null,"headline":"<short headline>","reply":"<1-2 sentence in-character answer from the minister>"}`;
 
       const raw = await runAiCompletion(
         [
           { role: 'system', content: sysPrompt },
-          { role: 'user', content: `Executive directive from ${state.leaderName || 'Executive'}: ${q}` }
+          { role: 'user', content: `Directive: ${q}` }
         ],
-        280,
+        420,
         true
       );
 
       const parsed = extractGmJson(raw);
-      const chosenDept = (parsed && state.depts.find(d => d.id === parsed.deptId))
+      const chosenDept = forcedDept
+        || (parsed && parsed.deptId && state.depts.find(d => d.id === parsed.deptId || d.name.toLowerCase().includes(String(parsed.deptId).toLowerCase())))
         || state.depts[0]
         || { id: 'exec', name: 'Executive Office', minister: 'Chief Secretary' };
+
+      const fallbackReply = `${chosenDept.minister} acknowledged your directive (“${q.slice(0, 60)}”) and initiated review under ${state.countryName}'s cabinet.`;
 
       if (parsed) {
         const fx = {
@@ -2924,7 +2965,7 @@
         // Blood WASM kernel validates & clamps approval, debt rating, and DEFCON inside applyFx()
         applyFx(fx, `${chosenDept.name}: ${q.slice(0, 42)}`);
 
-        const report = String(parsed.reply || `${chosenDept.minister} acknowledged the directive and initiated implementation.`).trim();
+        const report = String(parsed.reply || parsed.description || fallbackReply).trim();
         const headline = String(parsed.headline || `${state.countryName.toUpperCase()} BRIEF: ${chosenDept.name} acts on “${q.slice(0, 48)}”.`).trim();
         state.directiveLog.push({
           who: 'them',
@@ -2936,16 +2977,17 @@
         state.headlines.unshift(headline);
         showToast(`${chosenDept.name} executed directive`);
       } else {
-        // Model returned prose instead of JSON — show real LLM output without any keyword router
+        // Never leak raw JSON syntax into the chat bubble — extract readable prose safely
+        const cleanText = extractPlainReply(raw, fallbackReply);
         state.directiveLog.push({
           who: 'them',
           dept: chosenDept.name,
           head: chosenDept.minister,
-          text: raw.slice(0, 420),
+          text: cleanText,
           time: `Turn ${state.turn} · ${aiGM.engineType === 'webllm' ? 'WebLLM' : 'Transformers.js'}`
         });
         state.headlines.unshift(`${state.countryName.toUpperCase()} BRIEF: ${chosenDept.name} reviewing “${q.slice(0, 48)}”.`);
-        showToast('AI GM responded');
+        showToast(`${chosenDept.name} responded`);
       }
     } catch (err) {
       state.directiveLog.push({
@@ -3280,7 +3322,10 @@
                 <span class="dept-name">${esc(d.name)}</span>
                 ${d.custom ? '<span class="badge badge-dim">CUSTOM</span>' : ''}
               </div>
-              <span class="badge ${badgeCls}">Competence: ${d.competence}%</span>
+              <div class="row" style="gap:6px;">
+                <button type="button" class="btn btn-gold btn-sm" data-dept-chat="${d.id}" style="padding:3px 8px;">💬 Chat</button>
+                <span class="badge ${badgeCls}">${d.competence}%</span>
+              </div>
             </div>
             <p class="dept-brief-text">${esc(d.brief)}</p>
             <div class="choice-list">
@@ -3385,6 +3430,14 @@
           <div class="chat-bubble them">
             <div class="ai-gm-thinking"><span class="ai-gm-spinner"></span><span>${aiGM.status === 'loading' ? 'Downloading / initializing local AI model…' : 'Local AI Game Master deliberating…'}</span></div>
           </div>` : ''}
+      </div>
+
+      <div class="row" style="gap:8px; align-items:center;">
+        <span class="text-xs text-dim" style="white-space:nowrap;">To:</span>
+        <select id="directiveTargetDept" class="select" style="padding:6px 9px; font-size:12px;">
+          <option value="auto" ${selectedDirectiveDeptId==='auto'?'selected':''}>Auto (AI GM picks best ministry)</option>
+          ${state.depts.map(d => `<option value="${d.id}" ${selectedDirectiveDeptId===d.id?'selected':''}>${esc(d.name)} · ${esc(d.minister)}</option>`).join('')}
+        </select>
       </div>
 
       <div class="row wrap">
@@ -3520,6 +3573,7 @@
               </div>
             </div>
             <div class="row wrap mt-3">
+              <button type="button" class="btn btn-sm btn-gold" data-cab-chat="${m.id}">💬 Chat</button>
               <button type="button" class="btn btn-sm btn-emerald" data-cab-act="promote" data-cab-id="${m.id}">Promote</button>
               <button type="button" class="btn btn-sm" data-cab-act="reassure" data-cab-id="${m.id}">Reassure</button>
               <button type="button" class="btn btn-sm btn-gold" data-cab-act="scapegoat" data-cab-id="${m.id}">Scapegoat</button>
@@ -4061,6 +4115,59 @@
     if (btnCancelAi) btnCancelAi.onclick = () => { cancelLocalAiLoad(); };
     const btnUltraAi = document.getElementById('btnUltraAiGm');
     if (btnUltraAi) btnUltraAi.onclick = () => { switchToUltraLight(); };
+
+    const dirTargetSel = document.getElementById('directiveTargetDept');
+    if (dirTargetSel) {
+      dirTargetSel.onchange = (e) => { selectedDirectiveDeptId = e.target.value || 'auto'; };
+    }
+
+    const openDirectChat = (chatId, name, subtitle, greeting) => {
+      if (!state.chats) state.chats = [];
+      let ch = state.chats.find(c => c.id === chatId);
+      if (!ch) {
+        ch = {
+          id: chatId,
+          name,
+          subtitle,
+          unread: 0,
+          time: 'now',
+          messages: [{ who: 'them', text: greeting, time: `Turn ${state.turn}` }]
+        };
+        state.chats.unshift(ch);
+        saveState();
+      }
+      activeChatId = chatId;
+      currentView = 'chat';
+      saveState();
+      render();
+      try { window.scrollTo(0, 0); } catch (_) {}
+    };
+
+    document.querySelectorAll('[data-cab-chat]').forEach(b => {
+      b.onclick = () => {
+        const m = state.cabinet.find(x => x.id === b.dataset.cabChat);
+        if (!m) return;
+        openDirectChat(
+          `cab_${m.id}`,
+          m.name,
+          `${m.role} · Loyalty ${m.loyalty}%`,
+          `${state.leaderName || 'Executive'}, ${m.name} (${m.role}) reporting on a direct line. How can I assist?`
+        );
+      };
+    });
+
+    document.querySelectorAll('[data-dept-chat]').forEach(b => {
+      b.onclick = () => {
+        const d = state.depts.find(x => x.id === b.dataset.deptChat);
+        if (!d) return;
+        openDirectChat(
+          `dept_${d.id}`,
+          `${d.minister && d.minister !== 'VACANT' ? d.minister : d.name}`,
+          `${d.name} · ${d.competence}% comp`,
+          `${d.name} desk online for ${state.leaderName || 'Executive'}. What are your instructions?`
+        );
+      };
+    });
 
     const dirStream = document.getElementById('directiveStream');
     if (dirStream) dirStream.scrollTop = dirStream.scrollHeight;
