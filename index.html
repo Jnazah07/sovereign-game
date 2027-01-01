@@ -1248,6 +1248,17 @@
           ▶ Quick Start: UK 2030 (Skip Wizard)
         </button>
 
+        <div class="card card-gold" id="setupLoadSaveBar" style="padding:10px 12px; display:flex; flex-direction:column; gap:7px;">
+          <div class="row-between" style="gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:12px; color:var(--gold);">📂 Load Save Game</strong>
+            <span class="text-xs text-dim" id="setupSaveMeta">No local save yet · Autosaves every 20 min</span>
+          </div>
+          <div class="row" style="gap:8px;">
+            <button type="button" class="btn btn-gold btn-sm" id="btnLoadSaveTop" style="flex:1;" disabled>Load Saved Game</button>
+            <button type="button" class="btn btn-sm" id="btnImportSaveTop" style="flex:1;">📥 Paste Snapshot</button>
+          </div>
+        </div>
+
         <div class="card card-gold">
           <div class="card-label"><span>Country &amp; Constitution</span><span class="gold-text">29 Nations</span></div>
           <div class="field">
@@ -2225,9 +2236,59 @@
   let trayFilter = 'All';
   let toastTimer = null;
 
-  function saveState() {
-    if (!state) return;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {}
+  const SAVE_META_KEY = 'sovereign_game_save_meta_v1';
+  const AUTOSAVE_INTERVAL_MS = 20 * 60 * 1000; // 20 minutes
+  let autoSaveTimer = null;
+
+  function saveState(kind = 'Auto') {
+    if (!state) return false;
+    try {
+      // Strictly keep a single rolling save slot: delete previous save before writing new one
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(SAVE_META_KEY);
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      const meta = {
+        savedAt: new Date().toISOString(),
+        kind,
+        countryName: state.countryName || 'Unknown',
+        party: state.party || '',
+        turn: state.turn || 1,
+        year: state.date?.year || ''
+      };
+      localStorage.setItem(SAVE_META_KEY, JSON.stringify(meta));
+      refreshSetupSaveUI();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function loadSaveMeta() {
+    try {
+      const raw = localStorage.getItem(SAVE_META_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) { return null; }
+  }
+
+  function formatSaveMeta(meta, fallbackState) {
+    const src = meta || (fallbackState ? {
+      countryName: fallbackState.countryName,
+      turn: fallbackState.turn,
+      year: fallbackState.date?.year,
+      kind: 'Saved',
+      savedAt: null
+    } : null);
+    if (!src) return 'No local save yet · Autosaves every 20 min';
+    const timeStr = src.savedAt ? new Date(src.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+    return `${src.countryName || 'Campaign'} · Turn ${src.turn || 1}${src.year ? ' (' + src.year + ')' : ''} · ${src.kind || 'Saved'}${timeStr ? ' at ' + timeStr : ''}`;
+  }
+
+  function deleteSavedGame() {
+    try {
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem(SAVE_META_KEY);
+    } catch (_) {}
+    refreshSetupSaveUI();
   }
 
   function loadState() {
@@ -2237,6 +2298,34 @@
       const parsed = JSON.parse(raw);
       return parsed && parsed.stats && parsed.depts ? parsed : null;
     } catch (_) { return null; }
+  }
+
+  function refreshSetupSaveUI() {
+    const saved = loadState();
+    const meta = loadSaveMeta();
+    const metaEl = document.getElementById('setupSaveMeta');
+    const topBtn = document.getElementById('btnLoadSaveTop');
+    const resumeBtn = document.getElementById('btnResumeSaved');
+    const setMeta = document.getElementById('settingsSaveMeta');
+    const text = formatSaveMeta(meta, saved);
+    if (metaEl) metaEl.textContent = text;
+    if (setMeta) setMeta.textContent = `${text} · Next autosave every 20 min (replaces previous save)`;
+    if (topBtn) {
+      topBtn.disabled = !saved;
+      topBtn.textContent = saved ? `Load: ${saved.countryName} (T${saved.turn})` : 'No Save Yet';
+    }
+    if (resumeBtn) {
+      resumeBtn.classList.toggle('hidden', !saved);
+    }
+  }
+
+  function startAutoSaveTimer() {
+    if (autoSaveTimer) clearInterval(autoSaveTimer);
+    autoSaveTimer = setInterval(() => {
+      if (!state) return;
+      const ok = saveState('Autosave');
+      if (ok) showToast('Autosaved game (previous save replaced)');
+    }, AUTOSAVE_INTERVAL_MS);
   }
 
   function showToast(msg) {
@@ -3644,6 +3733,14 @@
         <button type="button" class="btn btn-sm" id="btnClearAiCache">Clear Model Cache</button>
       </div>
       <div class="divider"></div>
+      <div class="card-label"><span>Save Game &amp; 20-Min Autosave</span></div>
+      <div class="text-xs text-dim" id="settingsSaveMeta">${esc(formatSaveMeta(loadSaveMeta(), loadState()))} · Next autosave every 20 min (replaces previous save)</div>
+      <div class="row wrap mt-2">
+        <button type="button" class="btn btn-gold btn-sm" id="btnManualSaveGame">💾 Save Game</button>
+        <button type="button" class="btn btn-sm" id="btnLoadLastSaveSet">📂 Load Last Save</button>
+        <button type="button" class="btn btn-sm" id="btnDeleteSaveSet">🗑 Delete Save</button>
+      </div>
+      <div class="divider"></div>
       <div class="card-label"><span>SAVE Snapshot Export (Zero Memory Loss)</span></div>
       <textarea id="saveSnapshotBox" class="textarea" readonly>${esc(snap)}</textarea>
       <div class="row mt-2">
@@ -3659,6 +3756,29 @@
     document.getElementById('setAiGmMode').onchange = e => { setAiGMMode(e.target.value); };
     document.getElementById('btnLoadAiGmSet').onclick = () => { loadLocalAiGM(); };
     document.getElementById('btnClearAiCache').onclick = () => { clearLocalAiCache(); };
+    document.getElementById('btnManualSaveGame').onclick = () => {
+      const ok = saveState('Manual Save');
+      if (ok) {
+        const freshSnap = exportSaveSnapshot();
+        const box = document.getElementById('saveSnapshotBox');
+        if (box) box.value = freshSnap;
+        showToast('Game saved (previous save replaced)!');
+      } else {
+        showToast('Could not save (storage full or blocked)');
+      }
+    };
+    document.getElementById('btnLoadLastSaveSet').onclick = () => {
+      const saved = loadState();
+      if (!saved) { showToast('No saved game found'); return; }
+      state = saved;
+      dlg.close();
+      render();
+      showToast(`Loaded ${state.countryName} (Turn ${state.turn})`);
+    };
+    document.getElementById('btnDeleteSaveSet').onclick = () => {
+      deleteSavedGame();
+      showToast('Previous save deleted');
+    };
     document.getElementById('btnCopySnapshot').onclick = async () => {
       try { await navigator.clipboard.writeText(snap); showToast('SAVE snapshot copied!'); }
       catch (_) { document.getElementById('saveSnapshotBox').select(); showToast('Select & copy snapshot text'); }
@@ -5756,19 +5876,28 @@
   };
 
   document.getElementById('btnOpenImportFromSetup').onclick = openImportDialog;
+  const btnImportTop = document.getElementById('btnImportSaveTop');
+  if (btnImportTop) btnImportTop.onclick = openImportDialog;
 
-  const existing = loadState();
-  if (existing) {
-    const resumeBtn = document.getElementById('btnResumeSaved');
-    resumeBtn.classList.remove('hidden');
-    resumeBtn.onclick = () => {
-      state = existing;
-      document.getElementById('setupScreen').classList.add('hidden');
-      document.getElementById('appFrame').classList.remove('setup-open');
-      render();
-      showToast('Resumed saved campaign');
-    };
-  }
+  const resumeSavedCampaign = () => {
+    const latest = loadState();
+    if (!latest) { showToast('No saved game found'); refreshSetupSaveUI(); return; }
+    state = latest;
+    document.getElementById('setupScreen').classList.add('hidden');
+    document.getElementById('appFrame').classList.remove('setup-open');
+    render();
+    try { window.scrollTo(0, 0); } catch (_) {}
+    showToast(`Resumed ${state.countryName} (Turn ${state.turn})`);
+  };
+
+  const btnLoadTop = document.getElementById('btnLoadSaveTop');
+  if (btnLoadTop) btnLoadTop.onclick = resumeSavedCampaign;
+
+  const resumeBtn = document.getElementById('btnResumeSaved');
+  if (resumeBtn) resumeBtn.onclick = resumeSavedCampaign;
+
+  refreshSetupSaveUI();
+  startAutoSaveTimer();
 })();
 </script>
 </body>
