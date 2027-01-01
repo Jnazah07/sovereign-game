@@ -2644,6 +2644,128 @@
     state.turn += 1;
   }
 
+  function generateWeeklyIntelReport() {
+    if (!state) return null;
+    const s = state.stats;
+    const otherKeys = Object.keys(COUNTRIES).filter(k => k !== state.countryKey);
+    const randKey = otherKeys[Math.floor(Math.random() * otherKeys.length)] || 'US';
+    const randName = COUNTRIES[randKey]?.name || randKey;
+    const op = (state.covertOps || [])[0];
+    const opKey = op?.targetCountry || randKey;
+    const opName = COUNTRIES[opKey]?.name || op?.target || randName;
+    const lowCab = (state.cabinet || []).find(c => c.loyalty < 62);
+    const angryGrp = (state.groups || []).find(g => g.sat < 45);
+    const pool = [];
+
+    if (op) {
+      pool.push({
+        severity: 'HIGH', source: 'HUMINT Station', targetCountry: opKey,
+        title: `Covert Op Risk: ${op.name} (${opName})`,
+        summary: `Intercepts indicate counter-intelligence in ${opName} may have spotted our network supporting “${op.name}”.`,
+        choices: [
+          { key: 'A', label: 'Exfiltrate Agents Immediately', meta: '-10% risk · pauses op progress · -0.4B', fx: { treasury: -0.4, tension: -2 } },
+          { key: 'B', label: 'Deploy Decoy & Double Down', meta: '+18% op progress · +6 tension risk', fx: { tension: 6, approval: 1 }, neg: true },
+          { key: 'C', label: 'Cut Comms & Go Dark', meta: 'Free · delays op by 1 week', fx: { tension: -1 } }
+        ]
+      });
+    }
+    if (lowCab) {
+      pool.push({
+        severity: 'CRITICAL', source: 'Internal Counter-Intel', targetCountry: state.countryKey,
+        title: `Cabinet Leak Suspect: ${lowCab.name}`,
+        summary: `Signals desk logged encrypted drafts leaving the ${lowCab.role} office toward opposition journalists.`,
+        choices: [
+          { key: 'A', label: 'Confront & Reassign Quietly', meta: '+8 loyalty · -1 sleaze', fx: { loyalty: 8, sleaze: -1 } },
+          { key: 'B', label: 'Place Under Internal Surveillance', meta: '-0.5B · confirms leak source', fx: { treasury: -0.5, sleaze: -2, tension: 3 } },
+          { key: 'C', label: 'Leak False Trap Memo', meta: '+2% poll · exposes press contacts', fx: { poll: 2, sleaze: 1 }, neg: true }
+        ]
+      });
+    }
+    if (s.tension >= 50 || s.defcon <= 3) {
+      pool.push({
+        severity: 'CRITICAL', source: 'Defense SIGINT', targetCountry: randKey,
+        title: `Radar & Border Activity Near ${randName}`,
+        summary: `Satellite imagery detected sudden missile-battery movement and encrypted naval chatter tied to ${randName}.`,
+        choices: [
+          { key: 'A', label: 'Open Emergency Hotline', meta: '-6 tension · +4 allied rel', fx: { tension: -6, leaderRel: 4 } },
+          { key: 'B', label: 'Raise Air-Defense Readiness', meta: '-1.0B · +2% approval · +4 tension', fx: { treasury: -1.0, approval: 2, tension: 4 } },
+          { key: 'C', label: 'Share Intel with Allies', meta: '+6 allied rel · +2% poll', fx: { leaderRel: 6, poll: 2 } }
+        ]
+      });
+    }
+    if (angryGrp) {
+      pool.push({
+        severity: 'ELEVATED', source: 'Domestic Threat Desk', targetCountry: state.countryKey,
+        title: `Escalation Warning: ${angryGrp.name}`,
+        summary: `Monitoring suggests ${angryGrp.name} (${angryGrp.sat}% satisfaction) is planning coordinated capital demonstrations.`,
+        choices: [
+          { key: 'A', label: 'Offer Early Concession Package', meta: '-0.6B · +2% approval · eases protest', fx: { treasury: -0.6, approval: 2, tension: -3 } },
+          { key: 'B', label: 'Order Public Mediation Talks', meta: '+1% poll · low risk', fx: { poll: 1, loyalty: 1 } },
+          { key: 'C', label: 'Tighten Riot & Permit Controls', meta: '-2% approval · +5 tension', fx: { approval: -2, tension: 5 }, neg: true }
+        ]
+      });
+    }
+    if (s.sleaze >= 7) {
+      pool.push({
+        severity: 'CRITICAL', source: 'Financial Crimes Unit', targetCountry: randKey,
+        title: `Offshore Account Dossier (${randName})`,
+        summary: `Foreign banking leaks trace disputed procurement funds through shell firms linked to ${randName}.`,
+        choices: [
+          { key: 'A', label: 'Freeze Accounts & Audit Openly', meta: '-3 sleaze · +2% approval', fx: { sleaze: -3, approval: 2 } },
+          { key: 'B', label: 'Classify Pending Legal Review', meta: '+2 sleaze · avoids immediate headline', fx: { sleaze: 2, tension: 2 }, neg: true },
+          { key: 'C', label: 'Request Mutual Legal Aid', meta: '+4 allied rel · -1 sleaze', fx: { leaderRel: 4, sleaze: -1 } }
+        ]
+      });
+    }
+    // Always-available dynamic baseline reports
+    pool.push(
+      {
+        severity: 'HIGH', source: 'Cyber Command', targetCountry: randKey,
+        title: `Zero-Day Probe From ${randName}`,
+        summary: `Grid operators blocked an intrusion probing power substations and treasury gateways linked to ${randName}.`,
+        choices: [
+          { key: 'A', label: 'Deploy Emergency Cyber Patch', meta: '-0.7B · hardens grid · +1% approval', fx: { treasury: -0.7, approval: 1, tension: -2 } },
+          { key: 'B', label: 'Launch Quiet Counter-Hack', meta: '-0.5B · +5 tension · gathers intel', fx: { treasury: -0.5, tension: 5, poll: 1 }, neg: true },
+          { key: 'C', label: 'Publicly Attribute & Sanction', meta: '+2% approval · +6 tension', fx: { approval: 2, tension: 6 } }
+        ]
+      },
+      {
+        severity: 'ELEVATED', source: 'Diplomatic Intercept', targetCountry: randKey,
+        title: `Back-Channel Offer From ${randName}`,
+        summary: `An intermediary from ${randName} signaled willingness to trade energy/tariff relief for quieter maritime patrols.`,
+        choices: [
+          { key: 'A', label: 'Accept Quiet Talks', meta: '+6 allied rel · -4 tension', fx: { leaderRel: 6, tension: -4 } },
+          { key: 'B', label: 'Demand Pre-Conditions First', meta: '+2% approval · modest leverage', fx: { approval: 2, leaderRel: 2 } },
+          { key: 'C', label: 'Reject & Brief the Press', meta: '+1% poll · +3 tension', fx: { poll: 1, tension: 3 }, neg: true }
+        ]
+      },
+      {
+        severity: 'ROUTINE', source: 'Economic Intel Desk', targetCountry: randKey,
+        title: `Supply-Chain Shift Involving ${randName}`,
+        summary: `Analysts spotted major shipping reroutes and commodity buying out of ${randName} that could move fuel and food prices.`,
+        choices: [
+          { key: 'A', label: 'Build Strategic Reserves Now', meta: '-1.0B · -0.3% inflation', fx: { treasury: -1.0, inflation: -0.3 } },
+          { key: 'B', label: 'Negotiate Forward Trade Contract', meta: '+0.2% growth · +3 allied rel', fx: { growth: 0.2, leaderRel: 3 } },
+          { key: 'C', label: 'Monitor Only This Week', meta: 'No cost · keeps options open', fx: {} }
+        ]
+      }
+    );
+
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    return {
+      id: 'wir_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+      week: state.turn,
+      severity: pick.severity,
+      source: pick.source,
+      targetCountry: pick.targetCountry,
+      title: pick.title,
+      summary: pick.summary,
+      choices: pick.choices,
+      answered: false,
+      chosenLabel: ''
+    };
+  }
+
   function advanceTurn() {
     if (state.blackSwan) {
       showToast('Resolve the Black Swan emergency before advancing!');
@@ -2807,6 +2929,21 @@
       });
     }
     if (state.inTray.length > 24) state.inTray = state.inTray.slice(0, 24);
+
+    // Fresh situation-aware Weekly Intelligence Report
+    state.weeklyIntel = generateWeeklyIntelReport();
+    if (state.weeklyIntel) {
+      state.inTray.unshift({
+        id: 'wi_notice_' + Date.now(),
+        tag: state.weeklyIntel.severity === 'CRITICAL' ? 'URGENT' : 'INTEL',
+        cat: 'Urgent',
+        sender: state.weeklyIntel.source,
+        title: `Intel Report: ${state.weeklyIntel.title}`,
+        meta: `${state.weeklyIntel.source} · Respond in Intel tab (options + directive)`,
+        age: 'new',
+        ageWeeks: 0
+      });
+    }
 
     // Clear week-advanced confirmation banner
     state.lastWeekBanner = {
@@ -4336,12 +4473,14 @@
       </div>
 
       <div class="card">
-        <div class="card-label"><span>World Leaders</span></div>
-        ${state.leaders.map(l => {
+        <div class="card-label"><span>World Leaders &amp; Nations (${Object.keys(COUNTRIES).length - 1})</span><span class="gold-text">All Playable</span></div>
+        <input type="text" id="worldLeaderSearch" class="input mb-2" placeholder="Search country (e.g. Korea, Indonesia, Kazakhstan…)" style="padding:7px 10px; font-size:12px;" />
+        <div id="worldLeadersList">
+        ${state.leaders.filter(l => l.id === 'opp' || l.id === 'intel' || !COUNTRIES[l.id]).slice(0, 2).map(l => {
           const barCls = l.rel >= 70 ? 'bar-emerald' : l.rel >= 40 ? 'bar-amber' : 'bar-red';
           const numCol = l.rel >= 70 ? 'var(--emerald)' : l.rel >= 40 ? 'var(--amber)' : 'var(--red)';
           return `
-            <div class="leader-row">
+            <div class="leader-row" data-ldr-search="${esc((l.name + ' ' + l.title).toLowerCase())}">
               <span class="leader-flag" aria-hidden="true">${l.flag}</span>
               <div class="leader-info">
                 <div class="leader-name">${esc(l.name)}</div>
@@ -4354,11 +4493,39 @@
               <button type="button" class="btn btn-gold btn-sm" data-open-chat="${l.id}">💬 Chat</button>
             </div>`;
         }).join('')}
+        ${Object.keys(COUNTRIES).filter(k => k !== state.countryKey).map(k => {
+          const c = COUNTRIES[k];
+          const isAlly = (COUNTRIES[state.countryKey]?.allies || []).includes(k);
+          const isSanc = (state.sanctions || []).some(sc => (sc.country || sc) === k);
+          const existing = state.leaders.find(l => l.name.includes(c.name) || l.title.includes(c.name));
+          const rel = existing ? existing.rel : isSanc ? 22 : isAlly ? 86 : 58;
+          const barCls = rel >= 70 ? 'bar-emerald' : rel >= 40 ? 'bar-amber' : 'bar-red';
+          const numCol = rel >= 70 ? 'var(--emerald)' : rel >= 40 ? 'var(--amber)' : 'var(--red)';
+          return `
+            <div class="leader-row" data-ldr-search="${esc((c.name + ' ' + c.hq + ' ' + k).toLowerCase())}">
+              <span class="leader-flag" aria-hidden="true">${c.flag || '🌍'}</span>
+              <div class="leader-info">
+                <div class="leader-name">${esc(c.name)} ${isSanc?'<span class="badge badge-red" style="font-size:8.5px; padding:1px 4px;">Sanctioned</span>':isAlly?'<span class="badge badge-emerald" style="font-size:8.5px; padding:1px 4px;">Ally</span>':''}</div>
+                <div class="leader-sub">${esc(c.leaderTitle || 'Leader')} · ${esc(c.hq)}</div>
+              </div>
+              <div class="leader-rel">
+                <div class="leader-score" style="color:${numCol}">${rel}</div>
+                <div class="bar-track" style="margin-top:3px; height:5px;"><div class="bar-fill ${barCls}" style="width:${rel}%"></div></div>
+              </div>
+              <button type="button" class="btn btn-gold btn-sm" data-open-ldr-chat="${k}">💬 Chat</button>
+            </div>`;
+        }).join('')}
+        </div>
       </div>
     `;
   }
 
   function renderIntel() {
+    ensureStrategicState();
+    if (!state.weeklyIntel) state.weeklyIntel = generateWeeklyIntelReport();
+    const wi = state.weeklyIntel;
+    const wiBadge = wi?.severity === 'CRITICAL' ? 'badge-red' : wi?.severity === 'HIGH' ? 'badge-gold' : 'badge-cyan';
+    const wiTgt = wi?.targetCountry ? `${COUNTRIES[wi.targetCountry]?.flag || '🌍'} ${COUNTRIES[wi.targetCountry]?.name || wi.targetCountry}` : '';
     const sparkPoints = state.pollHistory.map((v, i) => {
       const x = (i / Math.max(1, state.pollHistory.length - 1)) * 78 + 2;
       const y = 26 - ((v - 25) / 50) * 22;
@@ -4373,6 +4540,39 @@
         </div>
         <button type="button" class="btn btn-sm btn-gold" id="btnNewCovertOp">+ New Op</button>
       </div>
+
+      ${wi ? `
+      <div class="card ${wi.severity==='CRITICAL'?'card-red':'card-gold'}" id="weeklyIntelCard">
+        <div class="card-label" style="align-items:center; flex-wrap:wrap; gap:6px;">
+          <span>🛰 Weekly Intel Report · W${wi.week}</span>
+          <div class="row" style="gap:6px; align-items:center;">
+            <span class="badge ${wi.answered?'badge-emerald':wiBadge}">${wi.answered?'ACTIONED':esc(wi.severity)}</span>
+            <button type="button" class="text-gold text-xs" style="font-weight:700;" id="btnRollWeeklyIntel">↻ New Brief</button>
+          </div>
+        </div>
+        <div class="row wrap mb-1" style="gap:6px; align-items:center;">
+          <span class="text-xs text-dim">${esc(wi.source)}</span>
+          ${wiTgt ? `<span class="badge badge-gold" style="font-size:9.5px;">🎯 ${wiTgt}</span>` : ''}
+        </div>
+        <div style="font-size:13.5px; font-weight:800; color:#fff; margin-bottom:4px;">${esc(wi.title)}</div>
+        <p class="text-xs text-dim" style="line-height:1.45; margin-bottom:9px;">${esc(wi.summary)}</p>
+        ${wi.answered
+          ? `<div class="card-inset"><strong class="text-emerald">✓ Ordered:</strong> <span class="text-xs">${esc(wi.chosenLabel)}</span></div>`
+          : `<div class="choice-list">
+               ${wi.choices.map((ch, idx) => `
+                 <button type="button" class="choice-btn" data-intel-opt="${idx}">
+                   <span class="choice-letter">${esc(ch.key)}</span>
+                   <span class="choice-body">
+                     <div class="choice-main">${esc(ch.label)}</div>
+                     <div class="choice-meta" style="${ch.neg?'color:#fca5a5;':''}">${esc(ch.meta)}</div>
+                   </span>
+                 </button>`).join('')}
+             </div>
+             <div class="row mt-2" style="gap:6px;">
+               <input id="weeklyIntelDirInput" type="text" class="input" placeholder="Or type your own intel directive…" />
+               <button type="button" class="btn btn-gold btn-sm" id="btnWeeklyIntelDirSend">Send</button>
+             </div>`}
+      </div>` : ''}
 
       <div class="card">
         <div class="card-label"><span>Covert Ops (${state.covertOps.length})</span></div>
@@ -6793,9 +6993,50 @@
     if (btnDep) btnDep.onclick = openMilitaryDeployModal;
     const btnMilDir = document.getElementById('btnMilitaryDirective');
     if (btnMilDir) btnMilDir.onclick = openMilitaryDirectiveModal;
+    document.querySelectorAll('[data-intel-opt]').forEach(b => {
+      b.onclick = () => {
+        const wi = state.weeklyIntel;
+        if (!wi || wi.answered) return;
+        const ch = wi.choices[Number(b.dataset.intelOpt)];
+        if (!ch) return;
+        wi.answered = true;
+        wi.chosenLabel = `${ch.key}: ${ch.label}`;
+        applyFx(ch.fx || {}, `Intel Report (${wi.title.slice(0, 28)}): ${ch.label}`);
+        state.headlines.unshift(`INTELLIGENCE: Leadership ordered “${ch.label}” following ${wi.source} brief.`);
+        saveState(); render(); showToast(`Intel response executed: ${ch.label}`);
+      };
+    });
+    const btnWiDir = document.getElementById('btnWeeklyIntelDirSend');
+    if (btnWiDir) btnWiDir.onclick = () => {
+      const inp = document.getElementById('weeklyIntelDirInput');
+      const txt = inp ? inp.value.trim() : '';
+      const wi = state.weeklyIntel;
+      if (!txt || !wi) return;
+      wi.answered = true;
+      wi.chosenLabel = `Custom Directive: ${txt}`;
+      saveState();
+      currentView = 'chat';
+      render();
+      executeDirective(`WEEKLY INTEL DIRECTIVE regarding "${wi.title}" (${wi.summary}): ${txt}`);
+    };
+    const btnWiRoll = document.getElementById('btnRollWeeklyIntel');
+    if (btnWiRoll) btnWiRoll.onclick = () => {
+      state.weeklyIntel = generateWeeklyIntelReport();
+      saveState(); render(); showToast('New situation intel brief pulled');
+    };
     document.querySelectorAll('[data-org-id]').forEach(b => {
       b.onclick = () => openOrgModal(b.dataset.orgId);
     });
+    document.querySelectorAll('[data-open-ldr-chat]').forEach(b => {
+      b.onclick = () => openLeaderChat(b.dataset.openLdrChat);
+    });
+    const wlSearch = document.getElementById('worldLeaderSearch');
+    if (wlSearch) wlSearch.oninput = (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('#worldLeadersList [data-ldr-search]').forEach(row => {
+        row.style.display = (!q || (row.dataset.ldrSearch || '').includes(q)) ? '' : 'none';
+      });
+    };
     document.querySelectorAll('[data-opp-cmd]').forEach(b => {
       b.onclick = () => {
         const cmd = b.dataset.oppCmd;
