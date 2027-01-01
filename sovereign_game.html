@@ -2689,6 +2689,7 @@
           aiGM.status = 'ready';
           aiGM.progressPct = 100;
           aiGM.progressText = `${modelId} cached on device — zero keyword routing active.`;
+          try { localStorage.setItem('sovereign_ai_ever_loaded', '1'); } catch (_) {}
           showToast('Local AI GM ready (WebLLM WebGPU)!');
           updateAiGmUI();
           return true;
@@ -2739,6 +2740,7 @@
             aiGM.status = 'ready';
             aiGM.progressPct = 100;
             aiGM.progressText = `${targetModel} (${dev.toUpperCase()}) cached — zero keyword routing active.`;
+            try { localStorage.setItem('sovereign_ai_ever_loaded', '1'); } catch (_) {}
             showToast(`Local AI GM ready (${targetModel.split('/')[1]})!`);
             updateAiGmUI();
             return true;
@@ -2780,6 +2782,7 @@
       aiGM.modelId = null;
       aiGM.progressPct = 0;
       aiGM.progressText = 'Model cache cleared. Click Load Local AI GM to download fresh.';
+      try { localStorage.removeItem('sovereign_ai_ever_loaded'); } catch (_) {}
       showToast('Local AI model cache cleared');
       updateAiGmUI();
     } catch (err) {
@@ -6105,6 +6108,25 @@
 
   refreshSetupSaveUI();
   startAutoSaveTimer();
+
+  // Auto-resume last saved campaign on refresh (Settings -> New Campaign opens Setup anytime)
+  const autoSaved = loadState();
+  if (autoSaved) {
+    state = autoSaved;
+    document.getElementById('setupScreen').classList.add('hidden');
+    document.getElementById('appFrame').classList.remove('setup-open');
+    render();
+    try { window.scrollTo(0, 0); } catch (_) {}
+  }
+
+  // Auto-warm cached Local AI GM from device storage if user has already downloaded it once
+  try {
+    if (localStorage.getItem('sovereign_ai_ever_loaded') === '1') {
+      setTimeout(() => {
+        if (aiGM.status === 'idle') loadLocalAiGM();
+      }, 900);
+    }
+  } catch (_) {}
 })();
 </script>
 </body>
