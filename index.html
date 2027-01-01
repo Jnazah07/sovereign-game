@@ -4039,6 +4039,7 @@
   }
 
   function renderBills() {
+    ensureStrategicState();
     const gov = state.governance || {
       constitution: 'Active Charter',
       system: 'Sovereign State',
@@ -4054,11 +4055,13 @@
     const canPass = bloodEngine
       ? bloodEngine.sovereign_can_pass_bill(state.stats.loyalMPs, state.stats.totalSeats, threshPct) === 1
       : state.stats.loyalMPs >= needSeats;
+    const allocEntries = Object.entries(state.budget.alloc);
+    const allocTotal = allocEntries.reduce((a, [,v]) => a + Number(v), 0);
     return `
       <div class="section-head">
         <div>
           <div class="section-title">Constitution, Bills &amp; Budget</div>
-          <div class="section-sub">${esc(state.countryName)} · Budget: ${state.budget.held ? 'Held' : 'Modified'}</div>
+          <div class="section-sub">${esc(state.countryName)} · ${allocEntries.length} Budget Lines · ${state.budget.held ? 'Held' : 'Modified'}</div>
         </div>
       </div>
 
@@ -4080,18 +4083,21 @@
       </div>
 
       <div class="card">
-        <div class="card-label"><span>Carryover Budget Allocation</span><span class="gold-text" id="taxBadgeLbl">Tax: ${state.budget.taxRate}%</span></div>
+        <div class="card-label"><span>Carryover Budget Allocation (${allocEntries.length})</span><span class="gold-text" id="taxBadgeLbl">Tax: ${state.budget.taxRate}%</span></div>
         <div class="text-xs text-dim mb-2">Drag any slider below to edit live. Budget holds automatically every turn until changed.</div>
         <div class="field">
           <label for="taxSlider" id="taxSliderLbl">Headline Tax Rate (${state.budget.taxRate}%)</label>
           <input id="taxSlider" type="range" min="15" max="60" value="${state.budget.taxRate}" style="accent-color:var(--gold); width:100%;" />
           <div class="text-xs text-dim" id="taxImpactLbl">${state.budget.taxRate > 42 ? 'High tax: +Treasury revenue, -Approval, -Growth' : state.budget.taxRate < 30 ? 'Low tax: +Approval, +Growth, -Treasury revenue' : 'Balanced tax rate: steady revenue and growth'}</div>
         </div>
-        <div class="row-between text-xs mb-2" style="padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid var(--border);">
-          <span>Total Allocation: <strong id="budgetTotalLbl" class="tabular ${Object.values(state.budget.alloc).reduce((a,b)=>a+Number(b),0)===100?'text-emerald':'text-gold'}">${Object.values(state.budget.alloc).reduce((a,b)=>a+Number(b),0)}%</strong> / 100%</span>
-          <button type="button" class="text-gold text-xs" style="font-weight:700;" id="btnAutoBalanceBudget">Auto-Balance 100%</button>
+        <div class="row-between text-xs mb-2" style="padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid var(--border); gap:6px; flex-wrap:wrap;">
+          <span>Total Allocation: <strong id="budgetTotalLbl" class="tabular ${allocTotal===100?'text-emerald':'text-gold'}">${allocTotal}%</strong> / 100%</span>
+          <div class="row" style="gap:10px;">
+            <button type="button" class="text-gold text-xs" style="font-weight:700;" id="btnAutoBalanceBudget">Auto-Balance 100%</button>
+            <button type="button" class="text-emerald text-xs" style="font-weight:700;" id="btnAddBudgetLine">+ Add Line</button>
+          </div>
         </div>
-        ${Object.entries(state.budget.alloc).map(([k,v], idx) => `
+        ${allocEntries.map(([k,v], idx) => `
           <div class="mb-2">
             <div class="row-between text-xs">
               <label for="bAlloc_${idx}">${esc(k)}</label>
@@ -4103,7 +4109,13 @@
       </div>
 
       <div class="card">
-        <div class="card-label"><span>Parliamentary Legislation</span><span class="green-text">${state.stats.loyalMPs}/${state.stats.totalSeats} Loyal</span></div>
+        <div class="card-label" style="align-items:center; flex-wrap:wrap; gap:6px;">
+          <span>Parliamentary Legislation</span>
+          <div class="row" style="gap:8px; align-items:center;">
+            <span class="green-text">${state.stats.loyalMPs}/${state.stats.totalSeats} Loyal</span>
+            <button type="button" class="btn btn-gold btn-sm" id="btnDraftDirectiveLaw">+ Draft Directive Law</button>
+          </div>
+        </div>
         ${state.bills.map(b => {
           const done = b.status === 'Passed' || b.status === 'Rejected';
           const badgeCls = b.status==='Passed' ? 'badge-emerald' : b.status==='Rejected' ? 'badge-red' : 'badge-gold';
@@ -4111,7 +4123,7 @@
           return `
             <div class="card-inset mb-2">
               <div class="row-between">
-                <strong style="font-size:13px;">${esc(b.name)}</strong>
+                <strong style="font-size:13px;">${esc(b.name)}${b.directive?' <span class="badge badge-cyan" style="font-size:9px;">Directive</span>':''}</strong>
                 <span class="badge ${badgeCls}">${esc(b.status)}</span>
               </div>
               <div class="text-xs text-dim mt-2">${esc(b.desc)}</div>
@@ -4906,6 +4918,114 @@
       state.election = { turnsLeft: 24, totalTurns: 24, campaignBoost: 0, lastResult: null };
     }
     if (typeof state.inquiryActive !== 'boolean') state.inquiryActive = false;
+    if (state.budget && state.budget.alloc) {
+      const defaults = {
+        'Education & Schools': 10,
+        'Energy & Power Grid': 8,
+        'Agriculture & Food': 5,
+        'Policing & Justice': 6,
+        'Environment & Climate': 4,
+        'Housing & Urban Dev': 5,
+        'Foreign Aid & Diplomacy': 3
+      };
+      if (!state.budget._pmExpanded) {
+        Object.entries(defaults).forEach(([k, v]) => {
+          if (state.budget.alloc[k] === undefined) state.budget.alloc[k] = v;
+        });
+        state.budget._pmExpanded = true;
+      }
+    }
+  }
+
+  const DIRECTIVE_LAW_PRESETS = [
+    { name: 'Emergency Fuel & Food Price Freeze', desc: 'Caps retail fuel and staple food prices for 90 days.', cost: -1.6, fx: { inflation: -0.6, approval: 3, growth: -0.2 }, risk: 'Short-term subsidy deficit' },
+    { name: 'Anti-Corruption Fast-Track Decree', desc: 'Creates special courts with 30-day asset freeze powers.', cost: -0.4, fx: { sleaze: -3, approval: 2, loyalty: -2 }, risk: 'Backbench pushback' },
+    { name: 'Grid & Renewable Energy Acceleration Act', desc: 'Fast-tracks solar, hydro, and transmission corridors.', cost: -1.8, fx: { growth: 0.4, inflation: -0.2, approval: 2 }, risk: 'Heavy upfront capital cost' },
+    { name: 'Digital & AI Sovereignty Directive', desc: 'Mandates local data centers, cyber shields, and AI oversight.', cost: -0.9, fx: { approval: 2, growth: 0.3, sleaze: -1 }, risk: 'Tech compliance friction' },
+    { name: 'Living Wage & Labor Protection Law', desc: 'Raises statutory minimum wage and workplace safety fines.', cost: -0.7, fx: { approval: 3, inflation: 0.2, growth: 0.1 }, risk: 'Small business cost pressure' },
+    { name: 'National Security & Border Decree', desc: 'Expands border vetting, emergency surveillance, and port scans.', cost: -1.1, fx: { approval: 1, tension: 4, sleaze: 1 }, risk: 'Civil liberties backlash' }
+  ];
+
+  function openAddBudgetLineModal() {
+    ensureStrategicState();
+    openActionDialog(
+      '+ Add Custom Budget Line',
+      `<div class="field"><label for="newBudName">Category Name</label><input id="newBudName" class="input" placeholder="e.g. Space Program / Public Transit / Debt Service" /></div>
+       <div class="field"><label for="newBudPct">Starting Allocation (%)</label><input id="newBudPct" class="input" type="number" min="0" max="60" value="5" /></div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnConfirmBudLine">Add Line</button>`,
+      (dlg) => {
+        document.getElementById('btnConfirmBudLine').onclick = () => {
+          const name = document.getElementById('newBudName').value.trim();
+          const pct = clamp(Number(document.getElementById('newBudPct').value) || 0, 0, 60);
+          if (!name) return;
+          state.budget.alloc[name] = pct;
+          state.budget.held = false;
+          saveState(); dlg.close(); render(); showToast(`Added budget line: ${name} (${pct}%)`);
+        };
+      }
+    );
+  }
+
+  function openDraftDirectiveLawModal() {
+    ensureStrategicState();
+    let sel = DIRECTIVE_LAW_PRESETS[0];
+    openActionDialog(
+      '⚖ Draft Directive Law',
+      `<div class="text-xs text-dim mb-2">Pick a preset or write your own law. Submit to Parliament for a vote, enact directly as an Executive Directive, or route to the Local AI Game Master.</div>
+       <div style="display:flex; flex-direction:column; gap:6px; max-height:175px; overflow-y:auto; margin-bottom:10px;">
+         ${DIRECTIVE_LAW_PRESETS.map((p, i) => `
+           <button type="button" class="briefing-choice-card" data-dlaw-p="${i}" style="${i===0?'border-color:var(--gold);':''}">
+             <div class="row-between"><strong style="font-size:12px;">${esc(p.name)}</strong><span class="badge badge-gold">${state.currency}${Math.abs(p.cost)}B</span></div>
+             <div class="text-xs text-dim">${esc(p.desc)}</div>
+             <div class="text-xs" style="color:#fca5a5;">Risk: ${esc(p.risk)}</div>
+           </button>`).join('')}
+       </div>
+       <div class="field"><label for="dlawTitle">Directive Law Title</label><input id="dlawTitle" class="input" value="${esc(sel.name)}" /></div>
+       <div class="field"><label for="dlawDesc">Law Text / Directive Summary</label><textarea id="dlawDesc" class="textarea" style="min-height:58px;">${esc(sel.desc)}</textarea></div>
+       <div class="field"><label for="dlawCost">Fiscal Impact (${state.currency}B, negative = cost)</label><input id="dlawCost" class="input" type="number" step="0.1" value="${sel.cost}" /></div>`,
+      `<div class="row wrap" style="gap:6px; justify-content:flex-end; width:100%;">
+         <button type="button" class="btn btn-sm" id="btnDlawParl">Submit to Parliament</button>
+         <button type="button" class="btn btn-gold btn-sm" id="btnDlawExec">Enact Directive Now</button>
+         <button type="button" class="btn btn-sm" id="btnDlawAi">Ask AI GM</button>
+       </div>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-dlaw-p]').forEach(btn => {
+          btn.onclick = () => {
+            sel = DIRECTIVE_LAW_PRESETS[Number(btn.dataset.dlawP)];
+            dlg.querySelectorAll('[data-dlaw-p]').forEach(x => x.style.borderColor = '');
+            btn.style.borderColor = 'var(--gold)';
+            document.getElementById('dlawTitle').value = sel.name;
+            document.getElementById('dlawDesc').value = sel.desc;
+            document.getElementById('dlawCost').value = sel.cost;
+          };
+        });
+        document.getElementById('btnDlawParl').onclick = () => {
+          const name = document.getElementById('dlawTitle').value.trim() || sel.name;
+          const desc = document.getElementById('dlawDesc').value.trim() || sel.desc;
+          const cost = Number(document.getElementById('dlawCost').value) || 0;
+          state.bills.unshift({ id: 'dl_' + Date.now(), name, desc, cost, fx: { ...sel.fx }, status: 'Pending', directive: true });
+          state.headlines.unshift(`LEGISLATION: ${state.leaderName || 'Executive'} tabled “${name}” in Parliament.`);
+          saveState(); dlg.close(); render(); showToast(`Tabled “${name}” in Parliament`);
+        };
+        document.getElementById('btnDlawExec').onclick = () => {
+          const name = document.getElementById('dlawTitle').value.trim() || sel.name;
+          const desc = document.getElementById('dlawDesc').value.trim() || sel.desc;
+          const cost = Number(document.getElementById('dlawCost').value) || 0;
+          state.bills.unshift({ id: 'dl_' + Date.now(), name, desc, cost, fx: { ...sel.fx }, status: 'Passed', directive: true });
+          applyFx({ ...sel.fx, treasury: cost, tension: (sel.fx.tension || 0) + 3, sleaze: (sel.fx.sleaze || 0) + 1 }, `Executive Directive Enacted: ${name}`);
+          state.headlines.unshift(`EXECUTIVE DECREE: ${state.leaderName || 'Leader'} enacted “${name}” by direct order.`);
+          saveState(); dlg.close(); render(); showToast(`Enacted Directive Law: ${name}`);
+        };
+        document.getElementById('btnDlawAi').onclick = () => {
+          const name = document.getElementById('dlawTitle').value.trim() || sel.name;
+          const desc = document.getElementById('dlawDesc').value.trim() || sel.desc;
+          dlg.close();
+          currentView = 'chat';
+          render();
+          executeDirective(`Draft and evaluate the directive law "${name}": ${desc}`);
+        };
+      }
+    );
   }
 
   function openNoConfidenceModal() {
@@ -6455,6 +6575,10 @@
       };
     });
 
+    const btnAddBudLine = document.getElementById('btnAddBudgetLine');
+    if (btnAddBudLine) btnAddBudLine.onclick = openAddBudgetLineModal;
+    const btnDraftLaw = document.getElementById('btnDraftDirectiveLaw');
+    if (btnDraftLaw) btnDraftLaw.onclick = openDraftDirectiveLawModal;
     const btnAutoBal = document.getElementById('btnAutoBalanceBudget');
     if (btnAutoBal) btnAutoBal.onclick = () => {
       const keys = Object.keys(state.budget.alloc);
