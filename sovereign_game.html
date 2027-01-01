@@ -2507,30 +2507,70 @@
   const AI_GM_MODELS = {
     webllmDesktop: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
     webllmMobile:  'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',
-    transformers:  'onnx-community/Qwen2.5-0.5B-Instruct'
+    transformers:  'onnx-community/Qwen2.5-0.5B-Instruct',
+    ultraLight:    'HuggingFaceTB/SmolLM2-135M-Instruct'
   };
 
   const aiGM = {
     status: 'idle',        // 'idle' | 'loading' | 'ready' | 'error'
     busy: false,           // generating a directive/reply
+    stalled: false,        // true if no progress update for 25s
     engineType: null,      // 'webllm' | 'transformers'
     backend: null,         // 'webgpu' | 'wasm'
     modelId: null,
     progressPct: 0,
-    progressText: 'Local AI GM not loaded yet (auto-detects WebGPU / WASM)',
+    progressText: 'Not loaded · Wi-Fi recommended (or tap Ultra-Light ~100 MB for mobile)',
     errorMsg: '',
-    preferredMode: localStorage.getItem('sovereign_ai_mode') || 'auto', // 'auto' | 'webllm' | 'transformers'
+    preferredMode: localStorage.getItem('sovereign_ai_mode') || 'auto', // 'auto' | 'ultralight' | 'webllm' | 'transformers'
     webllmEngine: null,
     tfPipeline: null,
     loadPromise: null,
+    loadGen: 0,
+    stallTimer: null,
     pendingText: ''
   };
+
+  function clearStallWatchdog() {
+    if (aiGM.stallTimer) {
+      clearTimeout(aiGM.stallTimer);
+      aiGM.stallTimer = null;
+    }
+    aiGM.stalled = false;
+  }
+
+  function resetStallWatchdog(gen) {
+    clearStallWatchdog();
+    aiGM.stallTimer = setTimeout(() => {
+      if (aiGM.status !== 'loading' || aiGM.loadGen !== gen) return;
+      aiGM.stalled = true;
+      aiGM.progressText = `Download stalled at ${Math.round(aiGM.progressPct)}% — slow/roaming data or GPU cache hang. Tap Cancel or Ultra-Light (~100 MB).`;
+      updateAiGmUI();
+    }, 25000);
+  }
+
+  function cancelLocalAiLoad() {
+    aiGM.loadGen += 1;
+    clearStallWatchdog();
+    aiGM.loadPromise = null;
+    aiGM.status = 'idle';
+    aiGM.progressPct = 0;
+    aiGM.errorMsg = '';
+    aiGM.progressText = 'Download cancelled. Tap Ultra-Light (~100 MB) for faster mobile loading, or Load Local AI GM on Wi-Fi.';
+    updateAiGmUI();
+    showToast('AI download cancelled');
+  }
+
+  function switchToUltraLight() {
+    cancelLocalAiLoad();
+    setAiGMMode('ultralight');
+    loadLocalAiGM();
+  }
 
   function getAiGMMode() {
     return aiGM.preferredMode || 'auto';
   }
   function setAiGMMode(mode) {
-    aiGM.preferredMode = (mode === 'webllm' || mode === 'transformers') ? mode : 'auto';
+    aiGM.preferredMode = (mode === 'webllm' || mode === 'transformers' || mode === 'ultralight') ? mode : 'auto';
     try { localStorage.setItem('sovereign_ai_mode', aiGM.preferredMode); } catch (_) {}
     if (aiGM.status === 'ready') {
       aiGM.status = 'idle';
@@ -2562,15 +2602,15 @@
     const bar = document.getElementById('aiGmBar');
     if (bar) {
       const dot = bar.querySelector('.ai-gm-dot');
-      if (dot) dot.className = `ai-gm-dot ${aiGM.status}`;
+      if (dot) dot.className = `ai-gm-dot ${aiGM.stalled ? 'error' : aiGM.status}`;
       const lbl = bar.querySelector('[data-ai-status]');
       if (lbl) lbl.textContent = aiGM.status === 'ready'
         ? `Local AI Ready · ${aiGM.engineType === 'webllm' ? 'WebLLM' : 'Transformers.js'} (${aiGM.backend?.toUpperCase() || ''})`
         : aiGM.status === 'loading'
-          ? `Loading Local AI GM… ${Math.round(aiGM.progressPct)}%`
+          ? (aiGM.stalled ? `Stalled at ${Math.round(aiGM.progressPct)}%` : `Loading Local AI GM… ${Math.round(aiGM.progressPct)}%`)
           : aiGM.status === 'error'
             ? 'Local AI GM Load Error'
-            : `Local AI GM · ${aiGM.preferredMode === 'auto' ? 'Auto (WebGPU / WASM)' : aiGM.preferredMode}`;
+            : `Local AI GM · ${aiGM.preferredMode === 'ultralight' ? 'Ultra-Light (~100 MB)' : aiGM.preferredMode === 'auto' ? 'Auto (WebGPU / WASM)' : aiGM.preferredMode}`;
       const sub = bar.querySelector('[data-ai-sub]');
       if (sub) sub.textContent = aiGM.status === 'error' ? aiGM.errorMsg : aiGM.progressText;
       const fill = bar.querySelector('[data-ai-fill]');
@@ -2582,6 +2622,10 @@
         loadBtn.classList.toggle('hidden', aiGM.status === 'ready' || aiGM.status === 'loading');
         loadBtn.textContent = aiGM.status === 'error' ? 'Retry Local AI' : 'Load Local AI GM';
       }
+      const cancelBtn = bar.querySelector('[data-ai-cancel]');
+      if (cancelBtn) cancelBtn.classList.toggle('hidden', aiGM.status !== 'loading');
+      const ultraBtn = bar.querySelector('[data-ai-ultra]');
+      if (ultraBtn) ultraBtn.classList.toggle('hidden', aiGM.status === 'ready' || (aiGM.preferredMode === 'ultralight' && aiGM.status !== 'error' && !aiGM.stalled));
     }
     const setStatus = document.getElementById('aiGmSettingsStatus');
     if (setStatus) {
@@ -2599,14 +2643,20 @@
     if (aiGM.status === 'ready') return true;
     if (aiGM.loadPromise) return aiGM.loadPromise;
 
+    const myGen = ++aiGM.loadGen;
+    const isActive = () => aiGM.loadGen === myGen;
+
     aiGM.status = 'loading';
+    aiGM.stalled = false;
     aiGM.errorMsg = '';
     aiGM.progressPct = 3;
     aiGM.progressText = 'Checking device GPU / WebAssembly capabilities…';
     updateAiGmUI();
+    resetStallWatchdog(myGen);
 
     aiGM.loadPromise = (async () => {
       const caps = await detectDeviceForAI();
+      if (!isActive()) return false;
       const mode = getAiGMMode();
       const errors = [];
 
@@ -2614,18 +2664,24 @@
       if ((mode === 'auto' && caps.hasWebGPU) || mode === 'webllm') {
         const modelId = caps.preferBigModel ? AI_GM_MODELS.webllmDesktop : AI_GM_MODELS.webllmMobile;
         try {
-          aiGM.progressText = `Starting WebLLM (${modelId}) on WebGPU…`;
+          aiGM.progressText = `Starting WebLLM (${modelId}, Wi-Fi recommended)…`;
           aiGM.progressPct = 8;
           updateAiGmUI();
+          resetStallWatchdog(myGen);
           const webllm = await import('https://esm.run/@mlc-ai/web-llm');
+          if (!isActive()) return false;
           const engine = await webllm.CreateMLCEngine(modelId, {
             initProgressCallback: (report) => {
+              if (!isActive()) return;
+              resetStallWatchdog(myGen);
               const p = typeof report?.progress === 'number' ? report.progress * 100 : aiGM.progressPct;
               aiGM.progressPct = clamp(p, 5, 99);
               aiGM.progressText = report?.text || `Downloading ${modelId}…`;
               updateAiGmUI();
             }
           });
+          if (!isActive()) return false;
+          clearStallWatchdog();
           aiGM.webllmEngine = engine;
           aiGM.engineType = 'webllm';
           aiGM.backend = 'webgpu';
@@ -2637,6 +2693,7 @@
           updateAiGmUI();
           return true;
         } catch (err) {
+          if (!isActive()) return false;
           errors.push(`WebLLM: ${err?.message || err}`);
           if (mode === 'webllm') throw err;
           aiGM.progressText = 'WebLLM unavailable — falling back to Transformers.js…';
@@ -2644,19 +2701,24 @@
         }
       }
 
-      // 2. Try Transformers.js (WebGPU or universal WASM CPU fallback)
-      if (mode === 'auto' || mode === 'transformers') {
+      // 2. Try Transformers.js (Ultra-Light SmolLM2-135M or Qwen2.5-0.5B)
+      if (mode === 'auto' || mode === 'transformers' || mode === 'ultralight') {
+        const targetModel = mode === 'ultralight' ? AI_GM_MODELS.ultraLight : AI_GM_MODELS.transformers;
         const tfDevices = caps.hasWebGPU ? ['webgpu', 'wasm'] : ['wasm'];
         for (const dev of tfDevices) {
           try {
-            aiGM.progressText = `Loading Transformers.js (${AI_GM_MODELS.transformers}, ${dev.toUpperCase()})…`;
+            aiGM.progressText = `Loading ${targetModel} (${dev.toUpperCase()})…`;
             aiGM.progressPct = 12;
             updateAiGmUI();
+            resetStallWatchdog(myGen);
             const tf = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers');
-            const pipe = await tf.pipeline('text-generation', AI_GM_MODELS.transformers, {
+            if (!isActive()) return false;
+            const pipe = await tf.pipeline('text-generation', targetModel, {
               dtype: 'q4',
               device: dev,
               progress_callback: (prog) => {
+                if (!isActive()) return;
+                resetStallWatchdog(myGen);
                 if (prog && typeof prog.progress === 'number') {
                   aiGM.progressPct = clamp(prog.progress, 5, 99);
                 }
@@ -2668,17 +2730,20 @@
                 updateAiGmUI();
               }
             });
+            if (!isActive()) return false;
+            clearStallWatchdog();
             aiGM.tfPipeline = pipe;
             aiGM.engineType = 'transformers';
             aiGM.backend = dev;
-            aiGM.modelId = AI_GM_MODELS.transformers;
+            aiGM.modelId = targetModel;
             aiGM.status = 'ready';
             aiGM.progressPct = 100;
-            aiGM.progressText = `${AI_GM_MODELS.transformers} (${dev.toUpperCase()}) cached — zero keyword routing active.`;
-            showToast(`Local AI GM ready (Transformers.js ${dev.toUpperCase()})!`);
+            aiGM.progressText = `${targetModel} (${dev.toUpperCase()}) cached — zero keyword routing active.`;
+            showToast(`Local AI GM ready (${targetModel.split('/')[1]})!`);
             updateAiGmUI();
             return true;
           } catch (err) {
+            if (!isActive()) return false;
             errors.push(`Transformers.js(${dev}): ${err?.message || err}`);
           }
         }
@@ -2686,15 +2751,17 @@
 
       throw new Error(errors.join(' | ') || 'No local AI runtime could initialize on this device.');
     })().catch((err) => {
+      if (!isActive()) return false;
+      clearStallWatchdog();
       aiGM.status = 'error';
       aiGM.errorMsg = (err?.message || String(err)).slice(0, 180);
       aiGM.progressPct = 0;
       aiGM.progressText = aiGM.errorMsg;
       updateAiGmUI();
-      showToast('Local AI GM failed to load — tap Retry');
+      showToast('Local AI GM failed to load — tap Retry or Ultra-Light');
       return false;
     }).finally(() => {
-      aiGM.loadPromise = null;
+      if (isActive()) aiGM.loadPromise = null;
     });
 
     return aiGM.loadPromise;
@@ -3272,18 +3339,22 @@
 
     const aiBarHtml = `
       <div class="ai-gm-bar" id="aiGmBar">
-        <div class="row-between" style="gap:8px;">
+        <div class="row-between" style="gap:8px; flex-wrap:wrap;">
           <div class="row" style="gap:7px; min-width:0;">
-            <span class="ai-gm-dot ${aiGM.status}"></span>
+            <span class="ai-gm-dot ${aiGM.stalled ? 'error' : aiGM.status}"></span>
             <strong style="font-size:12px;" data-ai-status>${aiGM.status === 'ready'
               ? `Local AI Ready · ${aiGM.engineType === 'webllm' ? 'WebLLM' : 'Transformers.js'} (${aiGM.backend?.toUpperCase() || ''})`
               : aiGM.status === 'loading'
-                ? `Loading Local AI GM… ${Math.round(aiGM.progressPct)}%`
+                ? (aiGM.stalled ? `Stalled at ${Math.round(aiGM.progressPct)}%` : `Loading Local AI GM… ${Math.round(aiGM.progressPct)}%`)
                 : aiGM.status === 'error'
                   ? 'Local AI GM Load Error'
-                  : `Local AI GM · ${aiGM.preferredMode === 'auto' ? 'Auto (WebGPU / WASM)' : aiGM.preferredMode}`}</strong>
+                  : `Local AI GM · ${aiGM.preferredMode === 'ultralight' ? 'Ultra-Light (~100 MB)' : aiGM.preferredMode === 'auto' ? 'Auto (WebGPU / WASM)' : aiGM.preferredMode}`}</strong>
           </div>
-          <button type="button" class="btn btn-gold btn-sm ${aiGM.status === 'ready' || aiGM.status === 'loading' ? 'hidden' : ''}" data-ai-load id="btnLoadAiGm">${aiGM.status === 'error' ? 'Retry Local AI' : 'Load Local AI GM'}</button>
+          <div class="row wrap" style="gap:6px;">
+            <button type="button" class="btn btn-gold btn-sm ${aiGM.status === 'ready' || aiGM.status === 'loading' ? 'hidden' : ''}" data-ai-load id="btnLoadAiGm">${aiGM.status === 'error' ? 'Retry Local AI' : 'Load Local AI GM'}</button>
+            <button type="button" class="btn btn-sm ${aiGM.status !== 'loading' ? 'hidden' : ''}" data-ai-cancel id="btnCancelAiGm">Cancel</button>
+            <button type="button" class="btn btn-sm ${aiGM.status === 'ready' || (aiGM.preferredMode === 'ultralight' && aiGM.status !== 'error' && !aiGM.stalled) ? 'hidden' : ''}" data-ai-ultra id="btnUltraAiGm">⚡ Ultra-Light (~100 MB)</button>
+          </div>
         </div>
         <div class="text-xs text-dim" data-ai-sub>${esc(aiGM.status === 'error' ? aiGM.errorMsg : aiGM.progressText)}</div>
         <div class="bar-track ${aiGM.status === 'loading' ? '' : 'hidden'}" data-ai-progwrap style="margin-top:2px;">
@@ -3723,8 +3794,9 @@
         <label>Engine Selection</label>
         <select id="setAiGmMode" class="select">
           <option value="auto" ${getAiGMMode()==='auto'?'selected':''}>Auto (WebLLM WebGPU → Transformers.js WASM)</option>
-          <option value="webllm" ${getAiGMMode()==='webllm'?'selected':''}>WebLLM only (Fastest · WebGPU)</option>
-          <option value="transformers" ${getAiGMMode()==='transformers'?'selected':''}>Transformers.js (Universal · WASM/WebGPU)</option>
+          <option value="ultralight" ${getAiGMMode()==='ultralight'?'selected':''}>Ultra-Light (~100 MB · SmolLM2-135M · Fast Mobile)</option>
+          <option value="webllm" ${getAiGMMode()==='webllm'?'selected':''}>WebLLM only (Fastest · WebGPU · Wi-Fi)</option>
+          <option value="transformers" ${getAiGMMode()==='transformers'?'selected':''}>Transformers.js (Qwen2.5-0.5B · WASM/WebGPU)</option>
         </select>
       </div>
       <div class="text-xs text-dim" id="aiGmSettingsStatus">${esc(aiGM.status === 'ready' ? `Active: ${aiGM.engineType} (${aiGM.backend}) — ${aiGM.modelId}` : aiGM.progressText)}</div>
@@ -3984,6 +4056,10 @@
     // Chat send (powered by Local AI Game Master — zero keyword routing)
     const btnLoadAi = document.getElementById('btnLoadAiGm');
     if (btnLoadAi) btnLoadAi.onclick = () => { loadLocalAiGM(); };
+    const btnCancelAi = document.getElementById('btnCancelAiGm');
+    if (btnCancelAi) btnCancelAi.onclick = () => { cancelLocalAiLoad(); };
+    const btnUltraAi = document.getElementById('btnUltraAiGm');
+    if (btnUltraAi) btnUltraAi.onclick = () => { switchToUltraLight(); };
 
     const dirStream = document.getElementById('directiveStream');
     if (dirStream) dirStream.scrollTop = dirStream.scrollHeight;
@@ -5788,6 +5864,14 @@
     if (btn) btn.textContent = `Welcome, ${c.leaderTitle.split('/')[0].trim().replace(/\b\w+/g, w => w[0] + w.slice(1).toLowerCase())} →`;
   }
 
+  function updateQuickStartLabel(countryKey) {
+    const btn = document.getElementById('btnQuickStart');
+    if (!btn) return;
+    const c = COUNTRIES[countryKey] || COUNTRIES.UK;
+    const yr = document.getElementById('setupYear')?.value || '2030';
+    btn.textContent = `▶ Quick Start: ${c.name} ${yr} (Skip Wizard)`;
+  }
+
   document.getElementById('setupCountry').onchange = e => {
     const val = e.target.value;
     document.getElementById('customCountryFields').classList.toggle('hidden', val !== 'CUSTOM');
@@ -5795,6 +5879,7 @@
     updateCountryCoS(val);
     populatePartySelect(val);
     seedManifestoForCountry(val);
+    updateQuickStartLabel(val);
     const pool = SEATS_POOL[val] || SEATS_POOL.DEFAULT;
     document.getElementById('setupSeat').value = pool[0];
     const c = COUNTRIES[val];
@@ -5808,6 +5893,7 @@
   updateCountryCoS('UK');
   populatePartySelect('UK');
   seedManifestoForCountry('UK');
+  updateQuickStartLabel('UK');
   renderBackstoryTags();
   updateMajorityReadout();
 
@@ -5844,13 +5930,26 @@
   }
 
   document.getElementById('btnQuickStart').onclick = () => {
-    state = createDefaultState({ preset: true, countryKey: 'UK', year: 2030, ...setupCfg, ...collectProfileOpts() });
+    const countryKey = document.getElementById('setupCountry').value || 'UK';
+    const yr = Number(document.getElementById('setupYear')?.value) || 2030;
+    state = createDefaultState({
+      preset: true,
+      countryKey,
+      customName: document.getElementById('setupCustomName')?.value.trim() || '',
+      customHQ: document.getElementById('setupCustomHQ')?.value.trim() || '',
+      customParty: document.getElementById('setupCustomParty')?.value.trim() || '',
+      customCurr: document.getElementById('setupCustomCurr')?.value.trim() || '',
+      role: document.getElementById('setupRole')?.value || 'Head of Government',
+      year: yr,
+      ...setupCfg,
+      ...collectProfileOpts()
+    });
     applySetupModifiers();
     document.getElementById('setupScreen').classList.add('hidden');
     document.getElementById('appFrame').classList.remove('setup-open');
     render();
     try { window.scrollTo(0, 0); } catch (_) {}
-    showToast(`Welcome, Prime Minister ${state.leaderName}!`);
+    showToast(`Welcome, ${state.titleLabel} ${state.leaderName}!`);
   };
 
   document.getElementById('btnStartCustom').onclick = () => {
