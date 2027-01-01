@@ -2599,6 +2599,13 @@
       }
     });
 
+    // Tick the 5 Global Races
+    ensureStrategicState();
+    state.races.forEach(r => {
+      if (r.you < 100) r.you = Math.min(100, r.you + Math.floor(Math.random() * 2 + 1));
+      if (r.rival < 100) r.rival = Math.min(100, r.rival + Math.floor(Math.random() * 3 + 1));
+    });
+
     // Subtle economic drift & carryover budget check
     const s = state.stats;
     state.budget.held = true;
@@ -3549,6 +3556,19 @@
         </div>
       </div>
 
+      <div class="card card-gold">
+        <div class="card-label"><span>National Development &amp; Policy Hub</span><span class="gold-text">Build · Policy</span></div>
+        <div class="text-xs text-dim mb-2">Visa Policy: <strong class="text-gold">${esc(state.visaPolicy || 'Points-Based Skilled')}</strong></div>
+        <div class="row wrap" style="gap:6px;">
+          <button type="button" class="btn btn-sm btn-gold" id="btnOpenVisaDepts">🛂 Visas &amp; Immigration</button>
+          <button type="button" class="btn btn-sm" data-open-build="infrastructure">🛣 Construction</button>
+          <button type="button" class="btn btn-sm" data-open-build="airports">✈ Airports</button>
+          <button type="button" class="btn btn-sm" data-open-build="energy">⚡ Energy &amp; Grid</button>
+          <button type="button" class="btn btn-sm" data-open-build="agriculture">🌾 Agriculture</button>
+          <button type="button" class="btn btn-sm" data-open-build="business">🏢 Business &amp; SEZs</button>
+        </div>
+      </div>
+
       ${loansCard}
 
       ${state.depts.map(d => {
@@ -3738,6 +3758,30 @@
               </div>
             </div>
           </div>`).join('')}
+      </div>
+
+      <div class="card card-gold">
+        <div class="card-label"><span>Global Races (You vs Top Rival)</span><span class="gold-text">5 Tracks</span></div>
+        ${(ensureStrategicState(), state.races).map(r => {
+          const leading = r.you >= r.rival;
+          return `
+            <div class="card-inset mb-2">
+              <div class="row-between">
+                <strong style="font-size:12.5px;">${r.icon} ${esc(r.name)}</strong>
+                <span class="badge ${leading?'badge-emerald':'badge-red'}">${leading?'Leading':'Behind'}</span>
+              </div>
+              <div class="row-between text-xs mt-1">
+                <span class="text-emerald">You: <strong class="tabular">${r.you}%</strong></span>
+                <span class="text-dim">${esc(r.rivalName)}: <strong class="tabular">${r.rival}%</strong></span>
+              </div>
+              <div class="bar-track" style="height:6px; margin-top:3px;"><div class="bar-fill bar-emerald" style="width:${r.you}%"></div></div>
+              <div class="bar-track" style="height:4px; margin-top:2px; opacity:0.65;"><div class="bar-fill bar-red" style="width:${r.rival}%"></div></div>
+              <div class="row-between mt-2">
+                <span class="text-xs text-dim">Invest to surge ahead (+10% progress)</span>
+                <button type="button" class="btn btn-gold btn-sm" data-boost-race="${r.id}">Boost (-${state.currency}${r.cost}B)</button>
+              </div>
+            </div>`;
+        }).join('')}
       </div>
     `;
   }
@@ -3943,6 +3987,21 @@
         </div>
       </div>
 
+      <div class="card card-gold">
+        <div class="card-label"><span>Trade, Visas, Sanctions &amp; Energy</span><span class="gold-text">Bilateral</span></div>
+        <div class="row wrap" style="gap:6px;">
+          <button type="button" class="btn btn-sm btn-gold" id="btnOpenTradeDeal">📦 Trade Deal</button>
+          <button type="button" class="btn btn-sm" id="btnOpenVisaWorld">🛂 Visa Agreement</button>
+          <button type="button" class="btn btn-sm" id="btnOpenEnergyWorld">⚡ Energy Accord</button>
+          <button type="button" class="btn btn-sm btn-red" id="btnImposeSanction">⛔ Impose Sanctions</button>
+          <button type="button" class="btn btn-sm btn-emerald" id="btnRemoveSanction">🟢 Remove Sanctions</button>
+        </div>
+        ${(ensureStrategicState(), state.sanctions.length) ? `
+          <div class="row wrap mt-2" style="gap:5px;">
+            ${state.sanctions.map(s => `<span class="chip chip-red">⛔ ${esc(s.country)} · ${esc(s.sector.split(' ')[0])}</span>`).join('')}
+          </div>` : `<div class="text-xs text-dim mt-2">No active bilateral sanctions.</div>`}
+      </div>
+
       <div class="card">
         <div class="card-label"><span>World Leaders</span></div>
         ${state.leaders.map(l => {
@@ -4012,6 +4071,15 @@
           <button type="button" class="mil-card" data-mil="blockade"><div style="font-size:16px;">⚓</div><div class="mil-title">Naval Blockade</div><div class="mil-sub">Sea lanes</div></button>
           <button type="button" class="mil-card" data-mil="embassy"><div style="font-size:16px;">🏛</div><div class="mil-title">Embassy Cut</div><div class="mil-sub">Sanctions</div></button>
         </div>
+        <div class="row wrap mt-2" style="gap:6px;">
+          <button type="button" class="btn btn-sm btn-gold" id="btnBuildMilBase">🏗 Build Installation / Base</button>
+          <button type="button" class="btn btn-sm btn-red" id="btnDeployForces">🪖 Deploy Forces</button>
+        </div>
+        ${(ensureStrategicState(), (state.bases.length || state.deployments.length)) ? `
+          <div class="row wrap mt-2" style="gap:5px;">
+            ${state.bases.map(b => `<span class="chip chip-gold">🏗 ${esc(b.name)} (${esc(b.key)})</span>`).join('')}
+            ${state.deployments.map(d => `<span class="chip chip-cyan">🪖 ${esc(d.country)} · ${esc(d.stance)}</span>`).join('')}
+          </div>` : ''}
       </div>
 
       <div class="card">
@@ -4576,6 +4644,383 @@
     );
   }
 
+  /* ==================== EXPANDED STRATEGIC SYSTEMS ==================== */
+  function ensureStrategicState() {
+    if (!state) return;
+    if (!state.visaPolicy) state.visaPolicy = 'Points-Based Skilled';
+    if (!Array.isArray(state.sanctions)) state.sanctions = [];
+    if (!Array.isArray(state.tradeDeals)) state.tradeDeals = [];
+    if (!Array.isArray(state.projects)) state.projects = [];
+    if (!Array.isArray(state.bases)) state.bases = [];
+    if (!Array.isArray(state.deployments)) state.deployments = [];
+    if (!Array.isArray(state.races)) {
+      state.races = [
+        { id: 'production', name: 'Production & Industry Race', icon: '🏭', you: 38, rival: 44, rivalName: 'China', cost: 2.0, fx: { growth: 0.4, treasury: 1.0, approval: 1 } },
+        { id: 'space', name: 'Space Race', icon: '🚀', you: 24, rival: 36, rivalName: 'US', cost: 2.5, fx: { approval: 2, poll: 2, debtRating: 1 } },
+        { id: 'arms', name: 'Arms & Deterrence Race', icon: '🛡', you: 42, rival: 46, rivalName: 'Russia', cost: 2.2, fx: { approval: 1, tension: 4, defcon: 0 } },
+        { id: 'alliance_rnd', name: 'Alliance Research Race', icon: '🤝', you: 35, rival: 39, rivalName: 'EU Bloc', cost: 1.6, fx: { leaderRel: 5, growth: 0.2, approval: 1 } },
+        { id: 'agriculture', name: 'Agriculture & Food Race', icon: '🌾', you: 40, rival: 42, rivalName: 'India', cost: 1.5, fx: { inflation: -0.3, approval: 2, growth: 0.2 } }
+      ];
+    }
+  }
+
+  const VISA_PRESETS = [
+    { name: 'Points-Based Skilled Visas', cost: -0.3, effect: '+0.3% growth · +1% approval · Attracts talent', risk: 'Low wage pressure in select cities', info: 'Prioritizes engineers, doctors, scientists, and investors.' },
+    { name: 'Strict Border Cap & Enforcement', cost: -0.8, effect: '+2% approval · +1 loyalty · Lowers strain', risk: '-0.2% growth · Labor shortages', info: 'Tightens quotas and increases border patrols.' },
+    { name: 'Visa-Free Corridor (Partner)', cost: -0.2, effect: '+6 ally rel · +0.2% tourism/trade growth', risk: 'Slight security vetting risk', info: 'Removes visa friction for business and tourist travel.' },
+    { name: 'Seasonal Worker Program', cost: -0.1, effect: '-0.2% inflation · Boosts farms & construction', risk: 'May spark press debate (-1 approval)', info: 'Temporary work permits tied to agriculture and housing.' },
+    { name: 'Asylum & Humanitarian Reform', cost: -0.6, effect: '+4 international rel · Moral standing', risk: 'Domestic polarization (-2 approval)', info: 'Expands legal processing centers and refugee quotas.' }
+  ];
+
+  function openVisaModal(defaultCountry = '') {
+    ensureStrategicState();
+    let sel = VISA_PRESETS[0];
+    openActionDialog(
+      '🛂 Immigration & Visa Policy',
+      `<div class="text-xs text-dim mb-2">Current policy: <strong class="text-gold">${esc(state.visaPolicy)}</strong></div>
+       <div style="display:flex; flex-direction:column; gap:6px; max-height:195px; overflow-y:auto; margin-bottom:10px;">
+         ${VISA_PRESETS.map((p, i) => `
+           <button type="button" class="briefing-choice-card" data-visa-p="${i}" style="${i===0?'border-color:var(--gold);':''}">
+             <div class="row-between"><strong style="font-size:12.5px;">${esc(p.name)}</strong><span class="badge badge-gold">${state.currency}${Math.abs(p.cost)}B</span></div>
+             <div class="text-xs text-dim">${esc(p.info)}</div>
+             <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> ${esc(p.effect)}</div>
+             <div class="text-xs" style="color:#fca5a5;"><strong>What could happen:</strong> ${esc(p.risk)}</div>
+           </button>`).join('')}
+       </div>
+       <div class="field"><label for="visaCountry">Optional Partner Country (for Visa Deal)</label><select id="visaCountry" class="select"><option value="">National Policy (All Borders)</option>${countryOptionsHtml(defaultCountry)}</select></div>
+       <div class="field"><label for="visaCustom">Policy / Custom Visa Directive</label><input id="visaCustom" class="input" value="${esc(sel.name)}" /></div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnApplyVisa">Enact Visa Policy</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-visa-p]').forEach(btn => {
+          btn.onclick = () => {
+            sel = VISA_PRESETS[Number(btn.dataset.visaP)];
+            dlg.querySelectorAll('[data-visa-p]').forEach(x => x.style.borderColor = '');
+            btn.style.borderColor = 'var(--gold)';
+            document.getElementById('visaCustom').value = sel.name;
+          };
+        });
+        document.getElementById('btnApplyVisa').onclick = () => {
+          const name = document.getElementById('visaCustom').value.trim() || sel.name;
+          const ck = document.getElementById('visaCountry').value;
+          const cLabel = ck ? ` with ${COUNTRIES[ck]?.name || ck}` : '';
+          state.visaPolicy = `${name}${cLabel}`;
+          applyFx({
+            treasury: sel.cost,
+            growth: sel.name.includes('Cap') ? -0.2 : 0.2,
+            approval: sel.name.includes('Asylum') ? -1 : 1,
+            leaderRel: ck ? 5 : 0,
+            inflation: sel.name.includes('Seasonal') ? -0.2 : 0
+          }, `Visa Policy: ${state.visaPolicy}`);
+          state.headlines.unshift(`IMMIGRATION: ${state.countryName} enacts “${state.visaPolicy}”.`);
+          saveState(); dlg.close(); render(); showToast(`Enacted ${name}${cLabel}`);
+        };
+      }
+    );
+  }
+
+  const TRADE_PRESETS = [
+    { name: 'Comprehensive Free Trade Deal', cost: -0.4, effect: '+0.4% growth · -0.2% inflation · +6 rel', risk: 'Minor domestic tariff pushback', info: 'Cuts customs tariffs across goods, tech, and services.' },
+    { name: 'Energy & LNG Supply Accord', cost: -0.6, effect: '-0.3% inflation · Energy security', risk: 'Exposed to shipping disruption', info: 'Long-term gas, oil, and green hydrogen supply line.' },
+    { name: 'Agri & Food Security Export Pact', cost: -0.2, effect: '+0.2% growth · Stable food prices', risk: 'Weather/crop cycle sensitivity', info: 'Guarantees grain, fertilizer, and cold-chain access.' },
+    { name: 'Tech, AI & Semiconductor Pact', cost: -0.9, effect: '+0.3% growth · +10% R&D pace', risk: 'Export control tension with rivals', info: 'Co-invests in chip fabs, cloud data centers, and cables.' },
+    { name: 'Local Currency Swap Line', cost: 3.0, effect: '+3.0B reserves · +1 debt rating', risk: 'FX volatility risk', info: 'Bypasses dollar bottlenecks for bilateral trade.' }
+  ];
+
+  function openTradeDealModal(defaultCountry = '') {
+    ensureStrategicState();
+    let sel = TRADE_PRESETS[0];
+    openActionDialog(
+      '📦 Trade & Economy Deal',
+      `<div class="field"><label for="tradeCountry">Partner Country</label><select id="tradeCountry" class="select">${countryOptionsHtml(defaultCountry || 'US')}</select></div>
+       <div style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto; margin-bottom:10px;">
+         ${TRADE_PRESETS.map((p, i) => `
+           <button type="button" class="briefing-choice-card" data-trade-p="${i}" style="${i===0?'border-color:var(--gold);':''}">
+             <div class="row-between"><strong style="font-size:12.5px;">${esc(p.name)}</strong><span class="badge badge-gold">${p.cost>=0?'+':''}${state.currency}${p.cost}B</span></div>
+             <div class="text-xs text-dim">${esc(p.info)}</div>
+             <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> ${esc(p.effect)}</div>
+             <div class="text-xs" style="color:#fca5a5;"><strong>What could happen:</strong> ${esc(p.risk)}</div>
+           </button>`).join('')}
+       </div>
+       <div class="field"><label for="tradeCustom">Deal Name (or custom)</label><input id="tradeCustom" class="input" value="${esc(sel.name)}" /></div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnSignTrade">Sign Trade Deal</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-trade-p]').forEach(btn => {
+          btn.onclick = () => {
+            sel = TRADE_PRESETS[Number(btn.dataset.tradeP)];
+            dlg.querySelectorAll('[data-trade-p]').forEach(x => x.style.borderColor = '');
+            btn.style.borderColor = 'var(--gold)';
+            document.getElementById('tradeCustom').value = sel.name;
+          };
+        });
+        document.getElementById('btnSignTrade').onclick = () => {
+          const ck = document.getElementById('tradeCountry').value;
+          const cName = COUNTRIES[ck]?.name || ck;
+          const name = document.getElementById('tradeCustom').value.trim() || sel.name;
+          state.tradeDeals.unshift({ id: 'td_' + Date.now(), name, country: cName, key: ck });
+          applyFx({
+            treasury: sel.cost,
+            growth: sel.name.includes('Currency') ? 0.1 : 0.3,
+            inflation: -0.2,
+            leaderRel: 6,
+            approval: 1
+          }, `Trade Deal: ${name} (${cName})`);
+          state.headlines.unshift(`TRADE: ${state.countryName} signs “${name}” with ${cName}.`);
+          saveState(); dlg.close(); render(); showToast(`Signed trade deal with ${cName}!`);
+        };
+      }
+    );
+  }
+
+  function openSanctionsModal(mode = 'impose', defaultCountry = '') {
+    ensureStrategicState();
+    const isRemove = mode === 'remove';
+    const activeList = state.sanctions || [];
+    if (isRemove && activeList.length === 0) {
+      showToast('No active sanctions to remove');
+      return;
+    }
+    const sectors = ['Full Economic Embargo', 'Energy & Oil Ban', 'Banking / SWIFT Freeze', 'Arms & Tech Export Ban', 'Senior Official Asset Freeze'];
+    openActionDialog(
+      isRemove ? '🟢 Remove Sanctions' : '⛔ Impose Sanctions',
+      isRemove
+        ? `<div class="field"><label for="sancRemIdx">Select Active Sanction to Lift</label>
+             <select id="sancRemIdx" class="select">
+               ${activeList.map((s, i) => `<option value="${i}">${esc(s.country)} — ${esc(s.sector)}</option>`).join('')}
+             </select>
+           </div>
+           <div class="card-inset">
+             <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> -6 tension · +5 diplomatic relations · -0.2% inflation</div>
+             <div class="text-xs" style="color:#fca5a5;"><strong>What could happen:</strong> Hawks may criticize concession (-1 approval).</div>
+           </div>`
+        : `<div class="field"><label for="sancCountry">Target Country</label><select id="sancCountry" class="select">${countryOptionsHtml(defaultCountry || 'IR')}</select></div>
+           <div class="field"><label for="sancSector">Sanction Type</label>
+             <select id="sancSector" class="select">${sectors.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('')}</select>
+           </div>
+           <div class="card-inset">
+             <div class="text-xs text-dim mb-1">Restricts trade, finance, or weapons access to pressure target leadership.</div>
+             <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> +1% approval · High diplomatic leverage</div>
+             <div class="text-xs" style="color:#fca5a5;"><strong>What could happen:</strong> +10 tension · +0.2% inflation · Retaliatory sanctions.</div>
+           </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn ${isRemove?'btn-emerald':'btn-red'} btn-sm" id="btnDoSanction">${isRemove?'Remove Sanctions':'Impose Sanctions'}</button>`,
+      (dlg) => {
+        document.getElementById('btnDoSanction').onclick = () => {
+          if (isRemove) {
+            const idx = Number(document.getElementById('sancRemIdx').value) || 0;
+            const removed = state.sanctions.splice(idx, 1)[0];
+            if (!removed) return;
+            applyFx({ tension: -6, leaderRel: 5, inflation: -0.2 }, `Sanctions Lifted: ${removed.country}`);
+            state.headlines.unshift(`DIPLOMACY: ${state.countryName} lifts ${removed.sector} on ${removed.country}.`);
+            saveState(); dlg.close(); render(); showToast(`Lifted sanctions on ${removed.country}`);
+          } else {
+            const ck = document.getElementById('sancCountry').value;
+            const cName = COUNTRIES[ck]?.name || ck;
+            const sector = document.getElementById('sancSector').value;
+            state.sanctions.unshift({ id: 'sc_' + Date.now(), key: ck, country: cName, sector });
+            applyFx({ tension: 10, inflation: 0.2, approval: 1, leaderRel: -3 }, `Sanctions Imposed: ${cName} (${sector})`);
+            state.headlines.unshift(`SANCTIONS: ${state.countryName} imposes ${sector} on ${cName}.`);
+            saveState(); dlg.close(); render(); showToast(`Sanctions imposed on ${cName}`);
+          }
+        };
+      }
+    );
+  }
+
+  const BUILD_PRESETS = {
+    airports: [
+      { name: 'International Mega-Airport Hub', cost: -3.2, turns: 4, effect: '+0.4% growth · +2% approval · Trade boost', risk: 'Cost overrun risk on long build', info: 'Expands global passenger, tourism, and air-freight capacity.' },
+      { name: 'Dedicated Air-Cargo & Logistics Hub', cost: -1.8, turns: 3, effect: '+0.3% growth · Lower supply delays', risk: 'Noise protests near capital', info: 'Fast-tracks exports, electronics, and medical freight.' }
+    ],
+    infrastructure: [
+      { name: 'High-Speed Rail Corridor', cost: -3.5, turns: 4, effect: '+0.4% growth · +3% approval', risk: 'Delay & budget creep risk', info: 'Connects major industrial and commuter hubs.' },
+      { name: 'Deep-Water Maritime Port', cost: -2.6, turns: 3, effect: '+0.3% growth · Trade leverage', risk: 'Environmental scrutiny', info: 'Multiplies container and energy tanker throughput.' },
+      { name: 'National Broadband & 6G Grid', cost: -1.9, turns: 3, effect: '+0.3% growth · Cyber resilience', risk: 'Vendor security vetting needed', info: 'High-speed fiber and rural connectivity nationwide.' }
+    ],
+    energy: [
+      { name: 'Small Modular Nuclear Reactor (SMR)', cost: -3.8, turns: 5, effect: '-0.4% inflation · Clean baseload power', risk: 'Public licensing opposition', info: 'Low-carbon 24/7 electricity protecting industry from oil shocks.' },
+      { name: 'Solar & Wind Mega-Grid', cost: -2.2, turns: 3, effect: '-0.2% inflation · +2% approval', risk: 'Needs battery storage backup', info: 'Rapid renewable deployment cutting imported fuel bills.' },
+      { name: 'Strategic LNG / Oil Terminal', cost: -2.4, turns: 3, effect: '-0.3% inflation · Energy reserve buffer', risk: 'Geopolitical chokepoint risk', info: 'Stores 90 days of emergency fuel and gas imports.' }
+    ],
+    agriculture: [
+      { name: 'Smart Irrigation & Canal Grid', cost: -1.4, turns: 3, effect: '-0.3% inflation · Food security', risk: 'Regional water disputes', info: 'Boosts crop yields during drought cycles.' },
+      { name: 'National Grain & Seed Reserves', cost: -1.1, turns: 2, effect: 'Shock absorber · +2% approval', risk: 'Annual storage upkeep cost', info: 'Prevents famine and price spikes during global wars.' }
+    ],
+    business: [
+      { name: 'Special Economic & Export Zone', cost: -1.6, turns: 3, effect: '+0.4% growth · +2% jobs boost', risk: 'Lower short-term tax yield', info: 'Tax-incentivized manufacturing and foreign direct investment hub.' },
+      { name: 'AI & Startup Innovation Park', cost: -1.5, turns: 3, effect: '+0.3% growth · Tech talent retention', risk: 'High competition for skilled workers', info: 'Venture-backed R&D campus boosting high-value exports.' }
+    ]
+  };
+
+  function openConstructionModal(defaultCat = 'infrastructure') {
+    ensureStrategicState();
+    let cat = BUILD_PRESETS[defaultCat] ? defaultCat : 'infrastructure';
+    let sel = BUILD_PRESETS[cat][0];
+    const renderBody = (dlg) => {
+      const list = BUILD_PRESETS[cat];
+      sel = list[0];
+      const listEl = document.getElementById('buildPresetList');
+      if (listEl) {
+        listEl.innerHTML = list.map((p, i) => `
+          <button type="button" class="briefing-choice-card" data-bld-p="${i}" style="${i===0?'border-color:var(--gold);':''}">
+            <div class="row-between"><strong style="font-size:12.5px;">${esc(p.name)}</strong><span class="badge badge-gold">${state.currency}${Math.abs(p.cost)}B · ${p.turns}t</span></div>
+            <div class="text-xs text-dim">${esc(p.info)}</div>
+            <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> ${esc(p.effect)}</div>
+            <div class="text-xs" style="color:#fca5a5;"><strong>Risk:</strong> ${esc(p.risk)}</div>
+          </button>`).join('');
+        listEl.querySelectorAll('[data-bld-p]').forEach(btn => {
+          btn.onclick = () => {
+            sel = list[Number(btn.dataset.bldP)];
+            listEl.querySelectorAll('[data-bld-p]').forEach(x => x.style.borderColor = '');
+            btn.style.borderColor = 'var(--gold)';
+            document.getElementById('bldCustomName').value = sel.name;
+            document.getElementById('bldTurns').value = sel.turns;
+          };
+        });
+      }
+      const nm = document.getElementById('bldCustomName');
+      const tr = document.getElementById('bldTurns');
+      if (nm) nm.value = sel.name;
+      if (tr) tr.value = sel.turns;
+    };
+
+    openActionDialog(
+      '🏗 Construction, Economy & Development',
+      `<div class="field"><label for="bldCat">Sector</label>
+         <select id="bldCat" class="select">
+           <option value="infrastructure" ${cat==='infrastructure'?'selected':''}>🛣 Roads, Rail, Ports &amp; Telecom</option>
+           <option value="airports" ${cat==='airports'?'selected':''}>✈ Airports &amp; Aviation Hubs</option>
+           <option value="energy" ${cat==='energy'?'selected':''}>⚡ Energy, Nuclear &amp; Grid</option>
+           <option value="agriculture" ${cat==='agriculture'?'selected':''}>🌾 Agriculture &amp; Food Security</option>
+           <option value="business" ${cat==='business'?'selected':''}>🏢 Business, SEZs &amp; Tech Parks</option>
+         </select>
+       </div>
+       <div id="buildPresetList" style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto; margin-bottom:10px;"></div>
+       <div class="two-grid">
+         <div class="field"><label for="bldCustomName">Project Name (or custom)</label><input id="bldCustomName" class="input" value="${esc(sel.name)}" /></div>
+         <div class="field"><label for="bldTurns">Turns</label><input id="bldTurns" type="number" class="input" min="2" max="8" value="${sel.turns}" /></div>
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnStartBuild">Start Construction</button>`,
+      (dlg) => {
+        renderBody(dlg);
+        document.getElementById('bldCat').onchange = (e) => { cat = e.target.value; renderBody(dlg); };
+        document.getElementById('btnStartBuild').onclick = () => {
+          const name = document.getElementById('bldCustomName').value.trim() || sel.name;
+          const turns = clamp(parseInt(document.getElementById('bldTurns').value, 10) || 3, 2, 8);
+          state.projects.unshift({ id: 'pj_' + Date.now(), name, cat, turns });
+          applyFx({
+            treasury: sel.cost,
+            growth: cat === 'business' || cat === 'airports' || cat === 'infrastructure' ? 0.3 : 0.2,
+            inflation: cat === 'energy' || cat === 'agriculture' ? -0.2 : 0,
+            approval: 1,
+            timer: { name, category: cat.toUpperCase(), turns, total: turns, desc: sel.info }
+          }, `Construction Started: ${name}`);
+          state.headlines.unshift(`DEVELOPMENT: ${state.countryName} breaks ground on “${name}”.`);
+          saveState(); dlg.close(); render(); showToast(`Started ${name} (${turns} turns)`);
+        };
+      }
+    );
+  }
+
+  const BASE_TYPES = [
+    { name: 'Forward Airbase & Runway', cost: -2.6, turns: 3, effect: 'Rapid air projection · +2% approval', risk: '+10 tension with neighbors', info: 'Hardened fighter hangars, refueling, and AWACS support.' },
+    { name: 'Deep-Water Naval Base', cost: -3.0, turns: 4, effect: 'Controls sea lanes & blockade reach', risk: '+12 tension · High upkeep', info: 'Berths frigates, submarines, and amphibious task groups.' },
+    { name: 'Missile & Air-Defense Site', cost: -2.2, turns: 3, effect: 'Intercepts incoming strikes · Safer HQ', risk: 'Low–medium diplomatic protest', info: 'Long-range radar + layered surface-to-air battery.' },
+    { name: 'Signals, Cyber & Radar Bunker', cost: -1.7, turns: 2, effect: '+10% early warning vs plots/attacks', risk: 'Espionage target', info: 'Underground command post & satellite intercept dish.' }
+  ];
+
+  function openMilitaryBaseModal() {
+    ensureStrategicState();
+    let sel = BASE_TYPES[0];
+    openActionDialog(
+      '🏗 Build Military Installation',
+      `<div class="field"><label for="baseCountry">Location (Home or Foreign Host)</label><select id="baseCountry" class="select"><option value="${esc(state.countryKey)}">${state.flag || '🏳'} Home Territory (${esc(state.countryName)})</option>${countryOptionsHtml()}</select></div>
+       <div style="display:flex; flex-direction:column; gap:6px; max-height:185px; overflow-y:auto; margin-bottom:10px;">
+         ${BASE_TYPES.map((p, i) => `
+           <button type="button" class="briefing-choice-card" data-base-p="${i}" style="${i===0?'border-color:var(--gold);':''}">
+             <div class="row-between"><strong style="font-size:12.5px;">${esc(p.name)}</strong><span class="badge badge-gold">${state.currency}${Math.abs(p.cost)}B · ${p.turns}t</span></div>
+             <div class="text-xs text-dim">${esc(p.info)}</div>
+             <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> ${esc(p.effect)}</div>
+             <div class="text-xs" style="color:#fca5a5;"><strong>Risk:</strong> ${esc(p.risk)}</div>
+           </button>`).join('')}
+       </div>
+       <div class="field"><label for="baseCustomName">Installation Name</label><input id="baseCustomName" class="input" value="${esc(sel.name)}" /></div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnBuildBase">Build Base</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-base-p]').forEach(btn => {
+          btn.onclick = () => {
+            sel = BASE_TYPES[Number(btn.dataset.baseP)];
+            dlg.querySelectorAll('[data-base-p]').forEach(x => x.style.borderColor = '');
+            btn.style.borderColor = 'var(--gold)';
+            document.getElementById('baseCustomName').value = sel.name;
+          };
+        });
+        document.getElementById('btnBuildBase').onclick = () => {
+          const ck = document.getElementById('baseCountry').value;
+          const cName = COUNTRIES[ck]?.name || state.countryName;
+          const name = document.getElementById('baseCustomName').value.trim() || sel.name;
+          state.bases.unshift({ id: 'bs_' + Date.now(), name, country: cName, key: ck });
+          applyFx({
+            treasury: sel.cost,
+            tension: ck === state.countryKey ? 3 : 10,
+            approval: 1,
+            timer: { name: `${name} (${ck})`, category: 'Military', turns: sel.turns, total: sel.turns, desc: `Base construction in ${cName}.` }
+          }, `Military Base: ${name} (${cName})`);
+          state.headlines.unshift(`DEFENCE: ${state.countryName} begins constructing ${name} in ${cName}.`);
+          saveState(); dlg.close(); render(); showToast(`Building ${name} in ${cName}`);
+        };
+      }
+    );
+  }
+
+  function openMilitaryDeployModal() {
+    ensureStrategicState();
+    openActionDialog(
+      '🪖 Military Deployment',
+      `<div class="field"><label for="depCountry">Target Country / Theater</label><select id="depCountry" class="select">${countryOptionsHtml('UA')}</select></div>
+       <div class="field"><label for="depForce">Force Package</label>
+         <select id="depForce" class="select">
+           <option value="Mechanized Brigade (5,000 troops)">Mechanized Brigade (5,000 troops)</option>
+           <option value="Carrier & Escort Strike Group">Carrier &amp; Escort Strike Group</option>
+           <option value="Stealth Air Wing & Drones">Stealth Air Wing &amp; Drones</option>
+           <option value="Special Forces Advisory Cell">Special Forces Advisory Cell</option>
+           <option value="Peacekeeping & Humanitarian Corps">Peacekeeping &amp; Humanitarian Corps</option>
+         </select>
+       </div>
+       <div class="field"><label for="depStance">Mission Stance</label>
+         <select id="depStance" class="select">
+           <option value="Deterrence">Deterrence (Raises readiness, +6 tension)</option>
+           <option value="Border Surge">Border Surge (+8 tension, secures frontier)</option>
+           <option value="Peacekeeping">Peacekeeping (+4 ally rel, low risk)</option>
+           <option value="Forward Strike">Forward Strike (DEFCON -1, +16 tension)</option>
+         </select>
+       </div>
+       <div class="card-inset">
+         <div class="text-xs"><strong>Cost:</strong> <span class="text-gold">${state.currency}1.8B</span> · <strong>Duration:</strong> 3 turns</div>
+         <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> Projects military power and reassures allies.</div>
+         <div class="text-xs" style="color:#fca5a5;"><strong>What could happen:</strong> Escalation risk with target or rival bloc.</div>
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-red btn-sm" id="btnDoDeploy">Deploy Forces</button>`,
+      (dlg) => {
+        document.getElementById('btnDoDeploy').onclick = () => {
+          const ck = document.getElementById('depCountry').value;
+          const cName = COUNTRIES[ck]?.name || ck;
+          const force = document.getElementById('depForce').value;
+          const stance = document.getElementById('depStance').value;
+          state.deployments.unshift({ id: 'dp_' + Date.now(), force, country: cName, stance });
+          applyFx({
+            treasury: -1.8,
+            tension: stance === 'Peacekeeping' ? 2 : stance === 'Forward Strike' ? 16 : 8,
+            defcon: stance === 'Forward Strike' ? -1 : 0,
+            leaderRel: stance === 'Peacekeeping' ? 4 : -2,
+            approval: 1,
+            timer: { name: `Deploy: ${cName}`, category: 'Military', turns: 3, total: 3, desc: `${force} (${stance})` }
+          }, `Deployed ${force} to ${cName}`);
+          state.headlines.unshift(`DEPLOYMENT: ${state.countryName} sends ${force} to ${cName} (${stance}).`);
+          saveState(); dlg.close(); render(); showToast(`Deployed to ${cName}!`);
+        };
+      }
+    );
+  }
+
   function openImportDialog() {
     openActionDialog(
       '📥 Import SAVE Snapshot',
@@ -4963,6 +5408,44 @@
         }
       );
     };
+
+    // National Development & Policy Hub (Depts)
+    const btnVisaDepts = document.getElementById('btnOpenVisaDepts');
+    if (btnVisaDepts) btnVisaDepts.onclick = () => openVisaModal('');
+    document.querySelectorAll('[data-open-build]').forEach(b => {
+      b.onclick = () => openConstructionModal(b.dataset.openBuild);
+    });
+
+    // Global Races Boost (R&D)
+    document.querySelectorAll('[data-boost-race]').forEach(b => {
+      b.onclick = () => {
+        ensureStrategicState();
+        const r = state.races.find(x => x.id === b.dataset.boostRace);
+        if (!r) return;
+        r.you = Math.min(100, r.you + 10);
+        applyFx({ treasury: -r.cost, ...r.fx }, `Boosted ${r.name}`);
+        state.headlines.unshift(`GLOBAL RACE: ${state.countryName} surges to ${r.you}% in the ${r.name}.`);
+        saveState(); render(); showToast(`${r.name}: ${r.you}%!`);
+      };
+    });
+
+    // World Bilateral Trade / Visas / Energy / Sanctions
+    const btnTrade = document.getElementById('btnOpenTradeDeal');
+    if (btnTrade) btnTrade.onclick = () => openTradeDealModal('');
+    const btnVisaW = document.getElementById('btnOpenVisaWorld');
+    if (btnVisaW) btnVisaW.onclick = () => openVisaModal('US');
+    const btnEnergyW = document.getElementById('btnOpenEnergyWorld');
+    if (btnEnergyW) btnEnergyW.onclick = () => openConstructionModal('energy');
+    const btnImpS = document.getElementById('btnImposeSanction');
+    if (btnImpS) btnImpS.onclick = () => openSanctionsModal('impose');
+    const btnRemS = document.getElementById('btnRemoveSanction');
+    if (btnRemS) btnRemS.onclick = () => openSanctionsModal('remove');
+
+    // Intel Military Bases & Deployments
+    const btnBase = document.getElementById('btnBuildMilBase');
+    if (btnBase) btnBase.onclick = openMilitaryBaseModal;
+    const btnDep = document.getElementById('btnDeployForces');
+    if (btnDep) btnDep.onclick = openMilitaryDeployModal;
 
     // R&D New Research button
     const btnNewRnd = document.getElementById('btnNewRnd');
