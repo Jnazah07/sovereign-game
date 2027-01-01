@@ -1369,7 +1369,6 @@
             <select id="setupRole" class="select">
               <option value="Head of Government">Head of Government</option>
               <option value="Leader of Opposition">Leader of Opposition</option>
-              <option value="Faction / Rebel Leader">Faction / Rebel Leader</option>
             </select>
           </div>
           <div class="field">
@@ -2486,7 +2485,7 @@
     if (fx.inflation) s.inflation = Number(clamp(s.inflation + fx.inflation, 0.2, 28).toFixed(1));
     if (fx.growth) s.growth = Number(clamp(s.growth + fx.growth, -8, 12).toFixed(1));
     if (fx.unemp) s.unemp = Number(clamp(s.unemp + fx.unemp, 1.5, 25).toFixed(1));
-    if (fx.sleaze) s.sleaze = clamp(s.sleaze + fx.sleaze, 0, 20);
+    if (fx.sleaze) s.sleaze = clamp(s.sleaze + fx.sleaze, 0, 30);
     if (fx.debt) s.debtPct = clamp(s.debtPct + fx.debt, 10, 220);
     if (fx.debtRating) {
       s.debtRatingScore = clamp(s.debtRatingScore + fx.debtRating, 20, 100);
@@ -2665,9 +2664,19 @@
         state.inTray.unshift({ id: 'el_' + Date.now(), tag: 'URGENT', cat: 'Cabinet', title: `GENERAL ELECTION DUE: Open Election Campaign`, meta: `Polling day arrived · Tap Elections in Briefings`, age: 'new', ageWeeks: 0 });
       }
     }
-    if (state.stats.sleaze >= 7 && !state.inquiryActive) {
+    if (state.stats.sleaze >= 20) {
+      state.whip.corruptionClean = false;
+      triggerGameEnding('eq_impeached', `Sleaze reached ${state.stats.sleaze}/20+. Parliament passed articles of impeachment and removed you from office.`);
+    } else if (state.stats.sleaze >= 7 && !state.inquiryActive) {
       state.whip.corruptionClean = false;
       state.inTray.unshift({ id: 'inq_' + Date.now(), tag: 'URGENT', cat: 'Media', title: `Corruption Inquiry Demanded (Sleaze ${state.stats.sleaze})`, meta: `Open Ethics Inquiry in Cabinet`, age: 'new', ageWeeks: 0 });
+    }
+    if (state.stats.treasury <= -35) {
+      triggerGameEnding('ec_default', `Treasury crashed to ${state.currency}${state.stats.treasury}B. Emergency lenders seized fiscal control.`);
+    } else if (state.stats.inflation >= 18) {
+      triggerGameEnding('ec_hyper', `Inflation surged to ${state.stats.inflation}%. Nationwide strikes halted commerce.`);
+    } else if (state.stats.defcon <= 1) {
+      triggerGameEnding('ec_defcon1', 'Escalation reached DEFCON 1. Global diplomacy collapsed on the brink.');
     }
     if (state.whip && state.whip.hostile >= state.whip.ncThreshold) {
       state.inTray.unshift({ id: 'nc_' + Date.now(), tag: 'URGENT', cat: 'Cabinet', title: `No-Confidence Motion Filed (${state.whip.hostile}/${state.whip.ncThreshold})`, meta: `Open Vote of No Confidence in Cabinet`, age: 'new', ageWeeks: 0 });
@@ -4354,6 +4363,7 @@
         <button type="button" class="btn btn-gold btn-sm" id="btnManualSaveGame">💾 Save Game</button>
         <button type="button" class="btn btn-sm" id="btnLoadLastSaveSet">📂 Load Last Save</button>
         <button type="button" class="btn btn-sm" id="btnDeleteSaveSet">🗑 Delete Save</button>
+        <button type="button" class="btn btn-sm" id="btnOpenEndingsGallery">🏆 Endings (${getUnlockedEndings().length}/${ENDINGS.length})</button>
       </div>
       <div class="divider"></div>
       <div class="card-label"><span>SAVE Snapshot Export (Zero Memory Loss)</span></div>
@@ -4371,6 +4381,8 @@
     document.getElementById('setAiGmMode').onchange = e => { setAiGMMode(e.target.value); };
     document.getElementById('btnLoadAiGmSet').onclick = () => { loadLocalAiGM(); };
     document.getElementById('btnClearAiCache').onclick = () => { clearLocalAiCache(); };
+    const btnEndGal = document.getElementById('btnOpenEndingsGallery');
+    if (btnEndGal) btnEndGal.onclick = () => { dlg.close(); openEndingsGallery(); };
     document.getElementById('btnManualSaveGame').onclick = () => {
       const ok = saveState('Manual Save');
       if (ok) {
@@ -5033,6 +5045,122 @@
     );
   }
 
+  const ENDINGS_KEY = 'sovereign_unlocked_endings';
+  const ENDINGS = [
+    // Election & Mandate (4)
+    { id: 'el_landslide', cat: 'Election', tier: 'VICTORY', icon: '🏆', title: 'Historic Landslide Mandate', desc: 'You swept the nation with an overwhelming majority, redrawing the political map for a generation.' },
+    { id: 'el_majority', cat: 'Election', tier: 'VICTORY', icon: '🗳', title: 'Mandate Renewed', desc: 'Voters rewarded your record with a fresh parliamentary majority and another full term in office.' },
+    { id: 'el_coalition', cat: 'Election', tier: 'HISTORIC', icon: '🤝', title: 'Coalition Broker', desc: 'No single party won outright, so you forged a fragile power-sharing pact to keep governing.' },
+    { id: 'el_defeat', cat: 'Election', tier: 'DEFEAT', icon: '📉', title: 'Peaceful Handover in Defeat', desc: 'Voters turned the page. You conceded graciously and crossed the chamber to lead the opposition.' },
+    // Parliament & No-Confidence (4)
+    { id: 'nc_iron', cat: 'Parliament', tier: 'VICTORY', icon: '🛡', title: 'Survivor of the Floor', desc: 'You crushed a lethal rebellion in the chamber and silenced every rival inside your own party.' },
+    { id: 'nc_ousted', cat: 'Parliament', tier: 'DEFEAT', icon: '⚖', title: 'Ousted by No-Confidence', desc: 'Rebels and opposition united on the floor. Your government fell in a historic midnight division.' },
+    { id: 'nc_deal', cat: 'Parliament', tier: 'HISTORIC', icon: '📜', title: 'Master of the Backbench', desc: 'Through patronage, grants, and relentless whipping, you turned mutineers into loyalists.' },
+    { id: 'nc_caretaker', cat: 'Parliament', tier: 'CRISIS', icon: '⏳', title: 'Caretaker Prime Minister', desc: 'Stripped of a working majority, you clung on as a lame-duck caretaker awaiting the next ballot.' },
+    // Coup & Military (4)
+    { id: 'cp_crushed', cat: 'Coup', tier: 'VICTORY', icon: '⚔', title: 'Iron Commander', desc: 'You shattered a military conspiracy overnight and emerged with total control over the security apparatus.' },
+    { id: 'cp_guard', cat: 'Coup', tier: 'VICTORY', icon: '🏰', title: 'Defender of the Republic', desc: 'Loyal troops secured the capital before dawn, preserving civilian rule without a civil war.' },
+    { id: 'cp_junta', cat: 'Coup', tier: 'DARK', icon: '🪖', title: 'Overthrown by Junta', desc: 'Tanks rolled down the boulevard at sunrise. The generals suspended parliament and took the presidential palace.' },
+    { id: 'cp_amnesty', cat: 'Coup', tier: 'HISTORIC', icon: '🕊', title: 'Quiet Power-Share', desc: 'A tense backroom amnesty kept the country peaceful — at the cost of your personal authority.' },
+    // Assassination & Security (4)
+    { id: 'as_survived', cat: 'Security', tier: 'HISTORIC', icon: '🩹', title: 'Unbroken After the Attempt', desc: 'You walked out of the assassination attempt alive, rallying a shocked nation behind your leadership.' },
+    { id: 'as_martyr', cat: 'Security', tier: 'DARK', icon: '🕯', title: 'Fallen Leader', desc: 'A coordinated plot pierced your security detail. History debates your legacy as the nation mourns.' },
+    { id: 'as_police', cat: 'Security', tier: 'DARK', icon: '👁', title: 'The Surveillance State', desc: 'To eliminate every threat, you expanded secret police powers far beyond democratic norms.' },
+    { id: 'as_peace', cat: 'Security', tier: 'VICTORY', icon: '🌟', title: 'Architect of Peace', desc: 'You neutralized internal plots and external flashpoints alike, leaving a safer homeland.' },
+    // Ethics & Inquiry (4)
+    { id: 'eq_exonerated', cat: 'Ethics', tier: 'VICTORY', icon: '✨', title: 'Exonerated Statesman', desc: 'You testified openly before the independent inquiry and walked out with integrity intact.' },
+    { id: 'eq_scapegoat', cat: 'Ethics', tier: 'HISTORIC', icon: '🎭', title: 'The Teflon Executive', desc: 'A senior minister took the fall while you stayed in power — bruised, cynical, and undefeated.' },
+    { id: 'eq_leaked', cat: 'Ethics', tier: 'DEFEAT', icon: '🗞', title: 'Disgraced by the Leak', desc: 'The buried ethics report hit every front page simultaneously. Public trust collapsed overnight.' },
+    { id: 'eq_impeached', cat: 'Ethics', tier: 'DEFEAT', icon: '🏛', title: 'Impeached & Removed', desc: 'Mounting corruption verdicts forced your removal from office under constitutional censure.' },
+    // Economy & Global Legacy (4)
+    { id: 'ec_golden', cat: 'Legacy', tier: 'VICTORY', icon: '💎', title: 'Golden Age Reformer', desc: 'Low inflation, booming growth, and fulfilled manifesto pledges cemented your place in history.' },
+    { id: 'ec_default', cat: 'Legacy', tier: 'DEFEAT', icon: '💸', title: 'Sovereign Default', desc: 'Bond markets froze and reserves hit rock bottom. Emergency lenders dictated your final budget.' },
+    { id: 'ec_hyper', cat: 'Legacy', tier: 'DARK', icon: '🔥', title: 'Hyperinflation Spiral', desc: 'Prices doubled by the week as protests emptied the treasury and halted commerce nationwide.' },
+    { id: 'ec_defcon1', cat: 'Legacy', tier: 'DARK', icon: '☢', title: 'Midnight on the Brink', desc: 'Escalation pushed the world to DEFCON 1. History remembers the day diplomacy nearly vanished.' }
+  ];
+
+  function getUnlockedEndings() {
+    try { return JSON.parse(localStorage.getItem(ENDINGS_KEY) || '[]'); } catch (_) { return []; }
+  }
+  function unlockEnding(id) {
+    try {
+      const list = getUnlockedEndings();
+      if (!list.includes(id)) { list.push(id); localStorage.setItem(ENDINGS_KEY, JSON.stringify(list)); }
+    } catch (_) {}
+  }
+  function computeLegacyScore() {
+    ensureStrategicState();
+    const s = state.stats;
+    const delivered = (state.manifestoTrack || []).filter(m => m.status === 'Delivered').length;
+    const base = Math.round(
+      s.approval * 0.45 +
+      Math.min(20, Math.max(0, s.treasury) * 0.4) +
+      Math.min(15, (state.traits.integrity || 5) * 1.5) +
+      Math.min(15, delivered * 4) +
+      Math.min(10, Math.max(0, s.growth) * 2) -
+      Math.min(18, s.sleaze * 1.6)
+    );
+    const score = clamp(base, 5, 100);
+    const grade = score >= 92 ? 'S+' : score >= 84 ? 'S' : score >= 74 ? 'A' : score >= 62 ? 'B' : score >= 48 ? 'C' : score >= 35 ? 'D' : 'F';
+    return { score, grade, delivered };
+  }
+  function triggerGameEnding(endingId, customNote = '') {
+    const e = ENDINGS.find(x => x.id === endingId) || ENDINGS[0];
+    unlockEnding(e.id);
+    const { score, grade, delivered } = computeLegacyScore();
+    const unlockedCnt = getUnlockedEndings().length;
+    const bCls = e.tier === 'VICTORY' ? 'badge-emerald' : e.tier === 'HISTORIC' ? 'badge-gold' : 'badge-red';
+    openActionDialog(
+      `${e.icon} ${e.title}`,
+      `<div class="card-inset" style="text-align:center; padding:14px;">
+         <div class="row" style="justify-content:center; gap:6px; margin-bottom:8px;">
+           <span class="badge ${bCls}">${esc(e.tier)}</span>
+           <span class="badge badge-cyan">${esc(e.cat)}</span>
+           <span class="badge badge-gold">Grade ${grade} · ${score}/100</span>
+         </div>
+         <p style="font-size:12.5px; color:#e5e7eb; line-height:1.45; margin-bottom:10px;">${esc(customNote || e.desc)}</p>
+         <div class="kpi-mini-grid" style="margin-top:8px;">
+           <div class="kpi-mini"><div class="kpi-mini-label">Turns</div><div class="kpi-mini-val">${state.turn}</div></div>
+           <div class="kpi-mini"><div class="kpi-mini-label">Approval</div><div class="kpi-mini-val">${state.stats.approval}%</div></div>
+           <div class="kpi-mini"><div class="kpi-mini-label">Delivered</div><div class="kpi-mini-val text-emerald">${delivered}</div></div>
+           <div class="kpi-mini"><div class="kpi-mini-label">Unlocked</div><div class="kpi-mini-val text-gold">${unlockedCnt}/${ENDINGS.length}</div></div>
+         </div>
+       </div>`,
+      `<button type="button" class="btn btn-sm" id="btnEndSandbox">Continue Sandbox</button>
+       <button type="button" class="btn btn-gold btn-sm" id="btnEndNew">New Campaign</button>`,
+      (dlg) => {
+        document.getElementById('btnEndSandbox').onclick = () => { dlg.close(); showToast(`Logged ending: ${e.title}`); };
+        document.getElementById('btnEndNew').onclick = () => {
+          dlg.close();
+          document.getElementById('appView').classList.add('hidden');
+          document.getElementById('setupView').classList.remove('hidden');
+        };
+      }
+    );
+  }
+  function openEndingsGallery() {
+    const unlocked = getUnlockedEndings();
+    openActionDialog(
+      `🏆 Endings Gallery (${unlocked.length}/${ENDINGS.length})`,
+      `<div style="display:flex; flex-direction:column; gap:6px; max-height:360px; overflow-y:auto;">
+         ${ENDINGS.map(e => {
+           const has = unlocked.includes(e.id);
+           const bCls = !has ? 'chip' : e.tier === 'VICTORY' ? 'badge-emerald' : e.tier === 'HISTORIC' ? 'badge-gold' : 'badge-red';
+           return `
+             <div class="card-inset" style="padding:7px 9px; opacity:${has ? 1 : 0.62};">
+               <div class="row-between" style="gap:6px;">
+                 <strong style="font-size:12px;">${has ? e.icon : '🔒'} ${has ? esc(e.title) : 'Locked Ending'}</strong>
+                 <span class="${bCls}" style="font-size:9px; padding:2px 6px; border-radius:4px;">${esc(e.cat)} · ${esc(e.tier)}</span>
+               </div>
+               <div class="text-xs text-dim mt-1">${has ? esc(e.desc) : 'Keep playing crises, elections, inquiries, and economic milestones to unlock.'}</div>
+             </div>`;
+         }).join('')}
+       </div>`,
+      `<button type="button" class="btn btn-gold btn-sm" data-close-dlg="dlgAction">Close</button>`,
+      () => {}
+    );
+  }
+
   function openInquiryModal() {
     ensureStrategicState();
     state.whip.corruptionClean = false;
@@ -5066,12 +5194,14 @@
               state.inquiryActive = false;
               state.traits.integrity = Math.min(10, (state.traits.integrity || 6) + 2);
               applyFx({ sleaze: -3, approval: -1, poll: 2 }, 'Inquiry Closed: PM testified transparently');
-              showToast('Corruption File cleared!');
+              unlockEnding('eq_exonerated');
+              showToast('Corruption File cleared! (Ending Unlocked)');
             } else if (act === 'scapegoat') {
               state.whip.corruptionClean = true;
               state.inquiryActive = false;
               state.whip.hostile += 2;
               applyFx({ sleaze: -4, loyalty: -5, approval: 1 }, 'Inquiry Closed: Minister resigned as scapegoat');
+              unlockEnding('eq_scapegoat');
               showToast('Scapegoat took the fall (-4 sleaze)');
             } else {
               state.traits.integrity = Math.max(1, (state.traits.integrity || 6) - 2);
@@ -5079,6 +5209,12 @@
               if (leaked) {
                 state.whip.hostile += 3;
                 applyFx({ sleaze: 3, approval: -5, poll: -4 }, 'LEAKED: Classified inquiry report hits front pages!');
+                unlockEnding('eq_leaked');
+                if (state.stats.sleaze >= 20) {
+                  dlg.close(); saveState(); render();
+                  triggerGameEnding('eq_impeached', `Sleaze hit ${state.stats.sleaze}/20+ after the leak. Parliament impeached and removed you.`);
+                  return;
+                }
                 showToast('Report LEAKED! (-5% approval)');
               } else {
                 state.inquiryActive = false;
@@ -5100,16 +5236,28 @@
     const projSeats = clamp(Math.round(total * ((state.stats.poll + (el.campaignBoost || 0)) / 100) * 1.15), Math.round(total * 0.2), Math.round(total * 0.85));
     const renderNightResult = (dlg) => {
       const maj = Math.ceil(total / 2);
-      const outcome = projSeats >= maj ? 'MAJORITY VICTORY' : projSeats >= Math.round(total * 0.38) ? 'COALITION NEEDED' : 'DEFEAT / HANDOVER';
-      const badgeCls = projSeats >= maj ? 'badge-emerald' : projSeats >= Math.round(total * 0.38) ? 'badge-gold' : 'badge-red';
+      const isWin = projSeats >= maj;
+      const isCoalition = !isWin && projSeats >= Math.round(total * 0.38);
+      const isDefeat = !isWin && !isCoalition;
+      const outcome = projSeats >= Math.round(total * 0.62) ? 'LANDSLIDE VICTORY' : isWin ? 'MAJORITY VICTORY' : isCoalition ? 'COALITION NEEDED' : 'DEFEAT / HANDOVER';
+      const badgeCls = isWin ? 'badge-emerald' : isCoalition ? 'badge-gold' : 'badge-red';
       el.lastResult = `${outcome} (${projSeats}/${total} seats)`;
       el.turnsLeft = el.totalTurns;
       el.campaignBoost = 0;
       state.stats.loyalMPs = projSeats;
-      state.whip.hostile = projSeats >= maj ? 2 : 6;
-      state.whip.wavering = projSeats >= maj ? 8 : 16;
-      if (projSeats >= maj) applyFx({ approval: 5, poll: 3 }, `Election Won: ${projSeats}/${total} seats`);
-      else applyFx({ approval: -3, tension: 4 }, `Election Result: ${outcome} (${projSeats}/${total})`);
+      state.whip.hostile = isWin ? 2 : 6;
+      state.whip.wavering = isWin ? 8 : 16;
+      if (isWin) {
+        state.role = 'Head of Government';
+        unlockEnding(projSeats >= Math.round(total * 0.62) ? 'el_landslide' : 'el_majority');
+        applyFx({ approval: 5, poll: 3 }, `Election Won: ${projSeats}/${total} seats`);
+      } else if (isCoalition) {
+        unlockEnding('el_coalition');
+        applyFx({ approval: -1, tension: 2 }, `Election Result: ${outcome} (${projSeats}/${total})`);
+      } else {
+        unlockEnding('el_defeat');
+        applyFx({ approval: -3, tension: 4 }, `Election Result: ${outcome} (${projSeats}/${total})`);
+      }
       state.headlines.unshift(`ELECTION NIGHT: ${state.party} secures ${projSeats}/${total} seats — ${outcome}!`);
       saveState(); render();
       dlg.querySelector('#elecBody').innerHTML = `
@@ -5117,12 +5265,29 @@
           <div class="badge ${badgeCls} mb-2">${outcome}</div>
           <div style="font-size:28px; font-weight:900; color:#fff;">${projSeats} / ${total}</div>
           <div class="text-xs text-dim mt-1">Seats Won · Majority Line: ${maj}</div>
-          <div class="bar-track mt-2" style="height:10px;"><div class="bar-fill ${projSeats>=maj?'bar-emerald':projSeats>=Math.round(total*0.38)?'bar-amber':'bar-red'}" style="width:${Math.round((projSeats/Math.max(1,total))*100)}%"></div></div>
-          <div class="text-xs text-dim mt-2">${projSeats>=maj?'Fresh mandate locked in. Parliament resets with renewed loyalty!':projSeats>=Math.round(total*0.38)?'Hung parliament! Keep allies close to pass budgets.':'You continue as Opposition / Caretaker coalition — rebuild and fight back.'}</div>
+          <div class="bar-track mt-2" style="height:10px;"><div class="bar-fill ${isWin?'bar-emerald':isCoalition?'bar-amber':'bar-red'}" style="width:${Math.round((projSeats/Math.max(1,total))*100)}%"></div></div>
+          <div class="text-xs text-dim mt-2">${isWin?'Fresh mandate locked in. Parliament resets with renewed loyalty!':isCoalition?'Hung parliament! Keep allies close to pass budgets.':'You lost the election. Choose to end your campaign or continue as Leader of Opposition.'}</div>
         </div>`;
       const foot = dlg.querySelector('#elecFoot');
-      if (foot) foot.innerHTML = `<button type="button" class="btn btn-gold btn-sm" data-close-dlg="dlgAction">Continue Campaign</button>`;
-      dlg.querySelectorAll('[data-close-dlg]').forEach(x => x.onclick = () => dlg.close());
+      if (isDefeat) {
+        if (foot) foot.innerHTML = `
+          <div class="row" style="gap:8px; width:100%; justify-content:flex-end;">
+            <button type="button" class="btn btn-red btn-sm" id="btnElDefeatEnd">End Campaign</button>
+            <button type="button" class="btn btn-gold btn-sm" id="btnElDefeatOpp">Play as Opposition Leader</button>
+          </div>`;
+        const bEnd = document.getElementById('btnElDefeatEnd');
+        const bOpp = document.getElementById('btnElDefeatOpp');
+        if (bEnd) bEnd.onclick = () => { dlg.close(); triggerGameEnding('el_defeat', `Defeated with ${projSeats}/${total} seats. You stepped down gracefully after the election.`); };
+        if (bOpp) bOpp.onclick = () => {
+          state.role = 'Leader of Opposition';
+          state.headlines.unshift(`OPPOSITION: ${state.leaderName || state.party} takes the reins as Leader of Opposition to rebuild.`);
+          saveState(); renderHeaderAndNav(); render(); dlg.close();
+          showToast('Now playing as Leader of Opposition!');
+        };
+      } else {
+        if (foot) foot.innerHTML = `<button type="button" class="btn btn-gold btn-sm" data-close-dlg="dlgAction">Continue Campaign</button>`;
+        dlg.querySelectorAll('[data-close-dlg]').forEach(x => x.onclick = () => dlg.close());
+      }
     };
 
     openActionDialog(
