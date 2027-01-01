@@ -2790,7 +2790,7 @@
     }
   }
 
-  async function runAiCompletion(messages, maxTokens = 260, jsonMode = true) {
+  async function runAiCompletion(messages, maxTokens = 170, jsonMode = true, onChunk = null) {
     if (aiGM.status !== 'ready') {
       const ok = await loadLocalAiGM();
       if (!ok) throw new Error(aiGM.errorMsg || 'Local AI model not ready.');
@@ -2798,10 +2798,27 @@
     if (aiGM.engineType === 'webllm' && aiGM.webllmEngine) {
       // Omit response_format: { type: 'json_object' } to avoid WebLLM XGrammar crash
       // ("Cannot pass non-string to std::string") on mobile/Qwen2.5-0.5B builds.
-      // extractGmJson() parses & repairs the JSON output reliably.
+      // Stream tokens when onChunk is provided so replies appear live instead of stalling.
+      if (typeof onChunk === 'function') {
+        const chunks = await aiGM.webllmEngine.chat.completions.create({
+          messages,
+          temperature: jsonMode ? 0.3 : 0.6,
+          max_tokens: maxTokens,
+          stream: true
+        });
+        let full = '';
+        for await (const chunk of chunks) {
+          const delta = chunk?.choices?.[0]?.delta?.content || '';
+          if (delta) {
+            full += delta;
+            onChunk(full);
+          }
+        }
+        return full.trim();
+      }
       const resp = await aiGM.webllmEngine.chat.completions.create({
         messages,
-        temperature: jsonMode ? 0.35 : 0.6,
+        temperature: jsonMode ? 0.3 : 0.6,
         max_tokens: maxTokens
       });
       return (resp?.choices?.[0]?.message?.content || '').trim();
@@ -2912,26 +2929,29 @@
       }
 
       const s = state.stats;
-      const deptIds = state.depts.map(d => d.id).join(', ');
-      const deptSummary = state.depts.map(d => `${d.id}=${d.name} (${d.minister})`).join('; ');
+      const deptIds = state.depts.map(d => d.id).join(',');
       const targetLine = forcedDept
-        ? `Target ministry (MUST use): deptId="${forcedDept.id}" (${forcedDept.name}, ${forcedDept.minister})`
-        : `Choose the best matching deptId from: ${deptIds}`;
+        ? `deptId MUST be "${forcedDept.id}" (${forcedDept.name}, ${forcedDept.minister}).`
+        : `deptId from: ${deptIds}.`;
       const sysPrompt =
-        `You are the Game Master for SOVEREIGN (${state.countryName}, ${state.governance?.constitution || 'Charter'}, party: ${state.party}, leader: ${state.leaderName || 'Executive'}).\n` +
-        `Stats: approval=${s.approval}, treasury=${s.treasury}, debtPct=${s.debtPct}, inflation=${s.inflation}, growth=${s.growth}, sleaze=${s.sleaze}, defcon=${s.defcon}, tension=${s.tension}.\n` +
-        `Ministries: ${deptSummary}\n` +
-        `${targetLine}\n` +
-        `Respond with ONLY valid JSON using plain numbers (NO letters like B/M/%, NO markdown fences):\n` +
-        `{"deptId":"<id>","approval":<int -6 to 6>,"treasury":<num -10 to 15>,"debt":<int -5 to 8>,"inflation":<num -1 to 1.5>,"growth":<num -1 to 1.5>,"sleaze":<int -3 to 3>,"defcon":<int -1 to 1>,"tension":<int -15 to 20>,"loyalty":<int -10 to 10>,"timer":null,"headline":"<short headline>","reply":"<1-2 sentence in-character answer from the minister>"}`;
+        `GM for SOVEREIGN (${state.countryName}, ${state.party}, leader ${state.leaderName || 'Executive'}). ` +
+        `Stats: app=${s.approval}, tr=${s.treasury}, infl=${s.inflation}, defcon=${s.defcon}, tens=${s.tension}. ` +
+        `${targetLine} Reply ONLY minified JSON (plain numbers, no B/M/%, no fences): ` +
+        `{"deptId":"id","reply":"1 short in-character sentence","headline":"short","approval":0,"treasury":0,"inflation":0,"growth":0,"tension":0,"defcon":0,"loyalty":0}`;
 
       const raw = await runAiCompletion(
         [
           { role: 'system', content: sysPrompt },
-          { role: 'user', content: `Directive: ${q}` }
+          { role: 'user', content: q }
         ],
-        420,
-        true
+        170,
+        true,
+        (partial) => {
+          const el = document.querySelector('#directiveStream .ai-gm-thinking span:last-child');
+          if (!el) return;
+          const m = partial.match(/"reply"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)/i);
+          if (m && m[1]) el.textContent = m[1].replace(/\\"/g, '"');
+        }
       );
 
       const parsed = extractGmJson(raw);
@@ -3017,21 +3037,23 @@
       if (!ok) return `[Local AI GM unavailable: ${aiGM.errorMsg}. Tap Load Local AI GM in Directives/Settings to enable live diplomacy.]`;
     }
     const sysPrompt =
-      `You are roleplaying in character as ${chat.name} (${chat.subtitle}). ` +
-      `You are speaking with ${state.leaderName || 'Executive'}, leader of ${state.countryName} (${state.party}). ` +
-      `Current world context: approval=${state.stats.approval}%, inflation=${state.stats.inflation}%, global tension=${state.stats.tension}%, DEFCON=${state.stats.defcon}. ` +
-      `Reply naturally in character in 1-3 concise sentences. No JSON, no stage directions.`;
-    const history = (chat.messages || []).slice(-6).map(m => ({
+      `Roleplay as ${chat.name} (${chat.subtitle}) speaking with ${state.leaderName || 'Executive'} of ${state.countryName}. ` +
+      `app=${state.stats.approval}%, tens=${state.stats.tension}%. Reply in 1-2 short sentences, no JSON.`;
+    const history = (chat.messages || []).slice(-3).map(m => ({
       role: m.who === 'me' ? 'user' : 'assistant',
       content: m.text
     }));
     try {
       const raw = await runAiCompletion(
         [{ role: 'system', content: sysPrompt }, ...history, { role: 'user', content: userMsg }],
-        140,
-        false
+        90,
+        false,
+        (partial) => {
+          const el = document.querySelector('#chatStream .ai-gm-thinking span:last-child');
+          if (el && partial) el.textContent = partial;
+        }
       );
-      return raw || `Understood. Our capital will follow up shortly.`;
+      return raw || `Understood. Our office will follow up shortly.`;
     } catch (err) {
       return `[Local AI error: ${(err?.message || String(err)).slice(0, 120)}]`;
     }
