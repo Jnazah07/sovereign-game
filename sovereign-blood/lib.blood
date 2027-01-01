@@ -122,6 +122,42 @@ pub fn engine_version() -> i32 {
     30
 }
 
+/// Rebellion risk percentage (0..100) from hostile MPs vs no-confidence threshold.
+@export("sovereign_rebellion_risk")
+pub fn rebellion_risk(hostile: i32, nc_threshold: i32) -> i32 {
+    if nc_threshold <= 0 {
+        0
+    } else {
+        clamp_i32((hostile * 100) / nc_threshold, 0, 100)
+    }
+}
+
+/// Returns 1 if a protest/interest group drops below 35% satisfaction, else 0.
+@export("sovereign_protest_alert")
+pub fn protest_alert(sat: i32) -> i32 {
+    if sat < 35 { 1 } else { 0 }
+}
+
+/// Net progress lead in any of the 5 Global Races.
+@export("sovereign_race_lead")
+pub fn race_lead(you: i32, rival: i32) -> i32 {
+    you - rival
+}
+
+/// General Election night outcome: 2 = Majority, 1 = Coalition, 0 = Defeat.
+@export("sovereign_election_result")
+pub fn election_result(loyal_mps: i32, total_seats: i32) -> i32 {
+    if total_seats <= 0 {
+        0
+    } else if loyal_mps * 2 >= total_seats {
+        2
+    } else if loyal_mps * 100 >= total_seats * 38 {
+        1
+    } else {
+        0
+    }
+}
+
 // ==================== UNIT TESTS ====================
 
 test "debt grade thresholds" {
@@ -165,4 +201,11 @@ test "turn simulation helpers" {
     assert next_loyal_mps(393, 650, 60) == 394
     assert next_loyal_mps(393, 650, 35) == 392
     assert engine_version() == 30
+    assert rebellion_risk(12, 48) == 25
+    assert protest_alert(30) == 1
+    assert protest_alert(50) == 0
+    assert race_lead(44, 38) == 6
+    assert election_result(180, 342) == 2
+    assert election_result(140, 342) == 1
+    assert election_result(100, 342) == 0
 }

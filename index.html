@@ -2654,10 +2654,23 @@
     const nextPmq = PMQ_POOL[state.turn % PMQ_POOL.length];
     state.pmq = { asker: nextPmq.asker, question: nextPmq.question, answered: false };
 
-    // Possible low-loyalty alert
+    // Possible low-loyalty alert & election countdown
     const lowCab = state.cabinet.find(c => c.loyalty < 45);
     if (lowCab) {
       state.inTray.unshift({ id: 'lk_' + Date.now(), tag: 'URGENT', cat: 'Urgent', title: `Loyalty Alert: ${lowCab.name} (${lowCab.loyalty}%)`, meta: `${lowCab.role} · Leak/coup risk rising`, age: 'new', ageWeeks: 0 });
+    }
+    if (state.election) {
+      state.election.turnsLeft = Math.max(0, (state.election.turnsLeft || 1) - 1);
+      if (state.election.turnsLeft === 0) {
+        state.inTray.unshift({ id: 'el_' + Date.now(), tag: 'URGENT', cat: 'Cabinet', title: `GENERAL ELECTION DUE: Open Election Campaign`, meta: `Polling day arrived · Tap Elections in Briefings`, age: 'new', ageWeeks: 0 });
+      }
+    }
+    if (state.stats.sleaze >= 7 && !state.inquiryActive) {
+      state.whip.corruptionClean = false;
+      state.inTray.unshift({ id: 'inq_' + Date.now(), tag: 'URGENT', cat: 'Media', title: `Corruption Inquiry Demanded (Sleaze ${state.stats.sleaze})`, meta: `Open Ethics Inquiry in Cabinet`, age: 'new', ageWeeks: 0 });
+    }
+    if (state.whip && state.whip.hostile >= state.whip.ncThreshold) {
+      state.inTray.unshift({ id: 'nc_' + Date.now(), tag: 'URGENT', cat: 'Cabinet', title: `No-Confidence Motion Filed (${state.whip.hostile}/${state.whip.ncThreshold})`, meta: `Open Vote of No Confidence in Cabinet`, age: 'new', ageWeeks: 0 });
     }
 
     // Spawn 1 fresh THIS WEEK interactive briefing (higher assassination plot risk when unstable)
@@ -3742,6 +3755,16 @@
         </select>
       </div>
 
+      <div class="card-inset" style="padding:8px 10px;">
+        <div class="text-xs text-gold mb-1" style="font-weight:700;">🌍 Call World Leader / Spy Chief</div>
+        <div class="row" style="gap:6px;">
+          <select id="leaderChatSelect" class="select" style="padding:6px 8px; font-size:12px; flex:1;">
+            ${Object.keys(COUNTRIES).filter(k => k !== state.countryKey).map(k => `<option value="${k}">${COUNTRIES[k].flag || '🌍'} ${esc(COUNTRIES[k].name)} · ${esc(COUNTRIES[k].hq)}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-gold btn-sm" id="btnStartLeaderChat">💬 Call</button>
+        </div>
+      </div>
+
       <div class="row wrap">
         <button type="button" class="btn btn-sm" data-quick-directive="Cut fuel tax and audit the national treasury">Cut Tax &amp; Audit</button>
         <button type="button" class="btn btn-sm" data-quick-directive="Launch a covert cyber defense shield across critical infrastructure">Cyber Shield</button>
@@ -3829,22 +3852,42 @@
   }
 
   function renderBriefings() {
+    ensureStrategicState();
+    const el = state.election;
     return `
       <div class="section-head">
         <div>
           <div class="section-title">Briefings, PMQs &amp; Media</div>
-          <div class="section-sub">Parliament · Live Headlines · Opposition Play</div>
+          <div class="section-sub">Parliament · Elections · Live Headlines · Opposition Play</div>
         </div>
+      </div>
+
+      <div class="card" id="electionCountdownCard">
+        <div class="card-label">
+          <span>🗳 General Election Countdown</span>
+          <span class="badge ${el.turnsLeft<=6?'badge-red':'badge-gold'}">${el.turnsLeft} ${state.settings.timeStep}s left</span>
+        </div>
+        <div class="row-between text-xs mb-2">
+          <span class="text-dim">Poll: <strong class="text-gold">${state.stats.poll}%</strong> · Momentum: <strong class="text-emerald">+${el.campaignBoost || 0}%</strong></span>
+          <button type="button" class="btn btn-gold btn-sm" id="btnOpenElectionCampaign">Open Campaign →</button>
+        </div>
+        <div class="bar-track" style="height:6px;"><div class="bar-fill ${el.turnsLeft<=6?'bar-red':'bar-emerald'}" style="width:${Math.min(100, Math.round(((el.totalTurns-el.turnsLeft)/Math.max(1,el.totalTurns))*100))}%"></div></div>
       </div>
 
       <div class="card card-gold">
         <div class="card-label"><span>PMQs Sharp Question</span><span class="badge ${state.pmq.answered?'badge-emerald':'badge-gold'}">${state.pmq.answered?'Answered':'Live'}</span></div>
         <div class="text-xs text-gold mb-2" style="font-weight:700;">${esc(state.pmq.asker)}</div>
         <p style="font-size:13px; color:#f3f4f6; margin-bottom:10px; font-style:italic;">${esc(state.pmq.question)}</p>
+        ${state.pmq.retort ? `<div class="card-inset mb-2" style="border-color:rgba(212,175,99,0.45);"><div class="text-xs text-gold"><strong>Chamber Reaction:</strong> ${esc(state.pmq.retort)}</div></div>` : ''}
         <div class="choice-list">
           <button type="button" class="choice-btn" data-pmq="deflect"><span class="choice-letter">A</span><span class="choice-body"><div class="choice-main">Deflect to Long-Term Record</div><div class="choice-meta">Safe · +1% approval</div></span></button>
-          <button type="button" class="choice-btn" data-pmq="attack"><span class="choice-letter">B</span><span class="choice-body"><div class="choice-main">Counter-Attack Opponent Record</div><div class="choice-meta">+2% poll · slight sleaze risk</div></span></button>
-          <button type="button" class="choice-btn" data-pmq="commit"><span class="choice-letter">C</span><span class="choice-body"><div class="choice-main">Commit to Immediate Statement</div><div class="choice-meta">+2% loyalty · holds press calm</div></span></button>
+          <button type="button" class="choice-btn" data-pmq="attack"><span class="choice-letter">B</span><span class="choice-body"><div class="choice-main">Counter-Attack Opponent Record</div><div class="choice-meta">+2% poll · +1 Charisma · slight sleaze risk</div></span></button>
+          <button type="button" class="choice-btn" data-pmq="commit"><span class="choice-letter">C</span><span class="choice-body"><div class="choice-main">Commit to Immediate Statement</div><div class="choice-meta">+2% loyalty · +1 Integrity · holds press calm</div></span></button>
+          <button type="button" class="choice-btn" data-pmq="data"><span class="choice-letter">D</span><span class="choice-body"><div class="choice-main">Cite Official Treasury &amp; Intel Data</div><div class="choice-meta">+2% approval · +1 Intellect · disarms critics</div></span></button>
+        </div>
+        <div class="row mt-2" style="gap:6px;">
+          <input id="pmqCustomInput" type="text" class="input" placeholder="Or type your own PMQs comeback…" />
+          <button type="button" class="btn btn-gold btn-sm" id="btnPmqCustomSend">Answer</button>
         </div>
       </div>
 
@@ -3944,6 +3987,11 @@
                 ? `<span class="badge badge-emerald">Co-opted</span>`
                 : `<button type="button" class="btn btn-gold btn-sm" data-coopt-mp="${mp.id}">Coopt</button>`}
             </div>`).join('')}
+        </div>
+        <div class="row wrap mt-2" style="gap:6px;">
+          <button type="button" class="btn btn-sm btn-red" id="btnOpenNcVote">⚖ Call NC Vote</button>
+          <button type="button" class="btn btn-sm" id="btnOpenCoupCheck">🚨 Coup Check</button>
+          <button type="button" class="btn btn-sm btn-gold" id="btnOpenInquiry">🏛 Ethics Inquiry</button>
         </div>
       </div>
 
@@ -4401,24 +4449,49 @@
         const homeCoords = WORLD_COORDS[state.countryKey] || [0, 30];
         const [hx, hy] = lonLatToSvg(homeCoords[0], homeCoords[1]);
         const allyKeys = (COUNTRIES[state.countryKey]?.allies || []).filter(k => WORLD_COORDS[k]);
+        ensureStrategicState();
         const arcs = allyKeys.map(ak => {
           const [ax, ay] = lonLatToSvg(WORLD_COORDS[ak][0], WORLD_COORDS[ak][1]);
           const mx = (hx + ax) / 2;
           const my = Math.min(hy, ay) - 22;
-          return `<path d="M${hx},${hy} Q${mx},${my} ${ax},${ay}" fill="none" stroke="rgba(52,211,153,0.55)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+          return `<path d="M${hx},${hy} Q${mx},${my} ${ax},${ay}" fill="none" stroke="rgba(52,211,153,0.45)" stroke-width="1.3" stroke-dasharray="4 3"/>`;
         }).join('');
+        const tradeArcs = (state.tradeDeals || []).map(td => {
+          const k = td.country || td.target;
+          if (!k || !WORLD_COORDS[k]) return '';
+          const [ax, ay] = lonLatToSvg(WORLD_COORDS[k][0], WORLD_COORDS[k][1]);
+          const mx = (hx + ax) / 2, my = Math.min(hy, ay) - 12;
+          return `<path d="M${hx},${hy} Q${mx},${my} ${ax},${ay}" fill="none" stroke="#34d399" stroke-width="1.8" stroke-opacity="0.75"/>`;
+        }).join('');
+        const flightArcs = (state.flights || []).map(fl => {
+          const k = fl.country;
+          if (!k || !WORLD_COORDS[k]) return '';
+          const [ax, ay] = lonLatToSvg(WORLD_COORDS[k][0], WORLD_COORDS[k][1]);
+          const mx = (hx + ax) / 2, my = Math.min(hy, ay) - 34;
+          const isBan = /ban|suspend|close/i.test(fl.name || fl.type || '');
+          return `<path d="M${hx},${hy} Q${mx},${my} ${ax},${ay}" fill="none" stroke="${isBan?'#f59e0b':'#38bdf8'}" stroke-width="1.4" stroke-dasharray="${isBan?'2 4':'6 2'}" stroke-opacity="0.85"/>`;
+        }).join('');
+        const depArcs = (state.deployments || []).map(dp => {
+          const k = dp.country || dp.region;
+          if (!k || !WORLD_COORDS[k]) return '';
+          const [ax, ay] = lonLatToSvg(WORLD_COORDS[k][0], WORLD_COORDS[k][1]);
+          return `<line x1="${hx}" y1="${hy}" x2="${ax}" y2="${ay}" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="3 3" stroke-opacity="0.8"/>`;
+        }).join('');
+        const sancSet = new Set((state.sanctions || []).map(sc => sc.country || sc));
         const pins = Object.entries(WORLD_COORDS).map(([k, [lon, lat]]) => {
           const [x, y] = lonLatToSvg(lon, lat);
           const isHome = k === state.countryKey;
           const isAlly = allyKeys.includes(k);
-          const col = isHome ? '#d4af63' : isAlly ? '#34d399' : '#60a5fa';
+          const isSanc = sancSet.has(k);
+          const col = isHome ? '#d4af63' : isSanc ? '#ef4444' : isAlly ? '#34d399' : '#60a5fa';
           const r = isHome ? 6.5 : 4.2;
           return `
             <g class="map-pin" data-map-country="${k}" style="cursor:pointer;">
               <circle cx="${x}" cy="${y}" r="13" fill="transparent"/>
               ${isHome ? `<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#d4af63" stroke-opacity="0.45" stroke-width="1.5" pointer-events="none"/>` : ''}
+              ${isSanc ? `<circle cx="${x}" cy="${y}" r="9.5" fill="none" stroke="#ef4444" stroke-dasharray="2 2" stroke-width="1.4" pointer-events="none"/>` : ''}
               <circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="#0a0b0d" stroke-width="1.2"/>
-              <text x="${x}" y="${y - 8}" text-anchor="middle" fill="${isHome ? '#f7dfa0' : '#cbd5e1'}" font-size="${isHome ? 10 : 7.8}" font-weight="${isHome ? '800' : '600'}" pointer-events="none">${k}</text>
+              <text x="${x}" y="${y - 8}" text-anchor="middle" fill="${isHome ? '#f7dfa0' : isSanc ? '#fca5a5' : '#cbd5e1'}" font-size="${isHome ? 10 : 7.8}" font-weight="${isHome ? '800' : '600'}" pointer-events="none">${k}</text>
             </g>`;
         }).join('');
 
@@ -4453,17 +4526,19 @@
                 <!-- New Zealand -->
                 <path d="M755,322 L772,330 L762,352 L748,342 Z"/>
               </g>
-              <!-- Alliance arcs -->
-              ${arcs}
+              <!-- Alliance, Trade, Flight & Deployment arcs -->
+              ${arcs}${tradeArcs}${flightArcs}${depArcs}
               <!-- Nation markers -->
               ${pins}
             </svg>
           </div>
-          <div class="row wrap mt-2 text-xs text-dim" style="gap:10px;">
-            <span><strong style="color:#d4af63;">●</strong> Your HQ (${esc(state.countryKey)})</span>
-            <span><strong style="color:#34d399;">●</strong> Allies</span>
-            <span><strong style="color:#60a5fa;">●</strong> Other Nations</span>
-            <span>· DEFCON ${state.stats.defcon} · Tension ${state.stats.tension}%</span>
+          <div class="row wrap mt-2 text-xs text-dim" style="gap:9px;">
+            <span><strong style="color:#d4af63;">●</strong> HQ (${esc(state.countryKey)})</span>
+            <span><strong style="color:#34d399;">●</strong> Allies/Trade (${(state.tradeDeals||[]).length})</span>
+            <span><strong style="color:#38bdf8;">━</strong> Flights (${(state.flights||[]).length})</span>
+            <span><strong style="color:#ef4444;">◌</strong> Sanctions (${sancSet.size})</span>
+            <span><strong style="color:#fb923c;">┈</strong> Deploy (${(state.deployments||[]).length})</span>
+            <span>· DEFCON ${state.stats.defcon}</span>
           </div>
           <div class="card-inset mt-2" id="mapNationDetail">
             <div class="text-xs text-dim">Tap any country dot on the map above to inspect its constitution, HQ, and diplomatic/covert actions.</div>
@@ -4815,6 +4890,320 @@
         status: i === 0 ? 'In Progress' : 'Pending'
       }));
     }
+    if (!state.election || typeof state.election !== 'object') {
+      state.election = { turnsLeft: 24, totalTurns: 24, campaignBoost: 0, lastResult: null };
+    }
+    if (typeof state.inquiryActive !== 'boolean') state.inquiryActive = false;
+  }
+
+  function openNoConfidenceModal() {
+    ensureStrategicState();
+    const w = state.whip;
+    const loyal = state.stats.loyalMPs;
+    const wav = w.wavering;
+    const hos = w.hostile;
+    const total = state.stats.totalSeats;
+    const winLine = Math.ceil(total / 2);
+    openActionDialog(
+      '⚖ Vote of No Confidence',
+      `<div class="card-inset mb-2">
+         <div class="row-between text-xs"><span class="text-dim">Parliamentary Floor</span><strong class="tabular">${loyal} Loyal vs ${hos} Hostile (${wav} Wavering)</strong></div>
+         <div class="bar-track mt-1" style="height:8px;"><div class="bar-fill bar-emerald" style="width:${Math.round((loyal/Math.max(1,total))*100)}%"></div></div>
+         <div class="text-xs text-dim mt-1">Needed to survive: <strong>${winLine}</strong>/${total} seats · Rebellion threshold: <strong>${w.ncThreshold}</strong> hostile</div>
+       </div>
+       <div style="display:flex; flex-direction:column; gap:7px;">
+         <button type="button" class="briefing-choice-card" data-nc-act="concede">
+           <div class="row-between"><strong>Grant Backbench Demands</strong><span class="badge badge-gold">-${state.currency}1.8B</span></div>
+           <div class="text-xs" style="color:#34d399;">Shifts 8 wavering &amp; 4 hostile MPs back · High survival chance</div>
+         </button>
+         <button type="button" class="briefing-choice-card" data-nc-act="speech">
+           <div class="row-between"><strong>Deliver Emergency Floor Speech</strong><span class="badge badge-cyan">Charisma Test</span></div>
+           <div class="text-xs text-dim">Uses Leader Charisma (${state.traits.charisma}/10) to rally the chamber.</div>
+         </button>
+         <button type="button" class="briefing-choice-card" data-nc-act="vote">
+           <div class="row-between"><strong>Call the Division Vote Now</strong><span class="badge badge-red">High Stakes</span></div>
+           <div class="text-xs" style="color:#fca5a5;">Win to crush dissent, or lose and face snap election / handover.</div>
+         </button>
+         <button type="button" class="briefing-choice-card" data-nc-act="snap">
+           <div class="row-between"><strong>Dissolve Parliament &amp; Call Snap Election</strong><span class="badge badge-gold">Immediate</span></div>
+           <div class="text-xs text-dim">Go straight to voters before rebels unseat you.</div>
+         </button>
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Close</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-nc-act]').forEach(btn => {
+          btn.onclick = () => {
+            const act = btn.dataset.ncAct;
+            if (act === 'concede') {
+              state.whip.hostile = Math.max(0, state.whip.hostile - 4);
+              state.whip.wavering = Math.max(0, state.whip.wavering - 5);
+              applyFx({ treasury: -1.8, approval: 1, loyalty: 4 }, 'NC Vote Averted: Backbench concessions granted');
+              state.headlines.unshift(`PARLIAMENT: Rebels back down after ${state.leaderName || 'PM'} grants sweeping floor concessions.`);
+              dlg.close(); saveState(); render(); showToast('No-Confidence averted (-4 hostile MPs)');
+            } else if (act === 'speech') {
+              const pass = (state.traits.charisma || 5) + Math.floor(Math.random() * 5) >= 8;
+              if (pass) {
+                state.whip.hostile = Math.max(0, state.whip.hostile - 5);
+                state.traits.authority = Math.min(10, (state.traits.authority || 5) + 1);
+                applyFx({ approval: 3, poll: 2 }, 'NC Vote Survived: Roaring parliamentary speech');
+                showToast('Speech rallied the House! (-5 hostile MPs)');
+              } else {
+                state.whip.hostile += 2;
+                applyFx({ approval: -2, tension: 5 }, 'NC Speech Backfired: Rebels unmoved');
+                showToast('Speech fell flat (+2 hostile MPs)');
+              }
+              dlg.close(); saveState(); render();
+            } else if (act === 'snap') {
+              dlg.close();
+              openElectionCampaignModal(true);
+            } else {
+              const score = state.stats.loyalMPs + Math.round(state.whip.wavering * 0.45) - state.whip.hostile;
+              const survived = score >= Math.ceil(state.stats.totalSeats * 0.48);
+              if (survived) {
+                state.whip.hostile = Math.max(0, Math.floor(state.whip.hostile * 0.4));
+                state.traits.authority = Math.min(10, (state.traits.authority || 5) + 1);
+                applyFx({ approval: 4, poll: 3, tension: -4 }, `NC Vote SURVIVED (${score} vs ${total - score})`);
+                state.headlines.unshift(`BREAKING: ${state.leaderName || 'Government'} survives Vote of No Confidence!`);
+                showToast(`SURVIVED Vote of No Confidence!`);
+              } else {
+                state.whip.hostile = Math.max(2, state.whip.hostile - 3);
+                applyFx({ approval: -5, poll: -4, tension: 10 }, `NC Vote LOST (${score} vs ${total - score}) — Coalition Reset`);
+                state.headlines.unshift(`CRISIS: ${state.leaderName || 'Government'} LOSES confidence vote — emergency election looming!`);
+                showToast('LOST Vote of No Confidence! Election triggered.');
+                dlg.close(); saveState(); render();
+                openElectionCampaignModal(true);
+                return;
+              }
+              dlg.close(); saveState(); render();
+            }
+          };
+        });
+      }
+    );
+  }
+
+  function openCoupCrisisModal(plotterName = 'Dissident Faction') {
+    ensureStrategicState();
+    openActionDialog(
+      '🚨 Coup Plot Detected',
+      `<div class="card-inset mb-2" style="border-color:rgba(239,68,68,0.5);">
+         <div class="text-xs" style="color:#fca5a5;"><strong>Intelligence Flash:</strong> Elements linked to <strong>${esc(plotterName)}</strong> are probing loyalty inside the security services.</div>
+       </div>
+       <div style="display:flex; flex-direction:column; gap:7px;">
+         <button type="button" class="briefing-choice-card" data-coup-act="purge">
+           <div class="row-between"><strong>Purge &amp; Arrest Conspirators</strong><span class="badge badge-red">Decisive</span></div>
+           <div class="text-xs text-dim">+2 Authority · Crushes plot · -2% rights satisfaction &amp; +6 tension</div>
+         </button>
+         <button type="button" class="briefing-choice-card" data-coup-act="guard">
+           <div class="row-between"><strong>Deploy Loyal Guard Around Capital</strong><span class="badge badge-gold">-${state.currency}1.2B</span></div>
+           <div class="text-xs" style="color:#34d399;">Neutralizes coup cleanly · Keeps cabinet intact</div>
+         </button>
+         <button type="button" class="briefing-choice-card" data-coup-act="amnesty">
+           <div class="row-between"><strong>Secret Amnesty &amp; Power-Share</strong><span class="badge badge-cyan">Diplomatic</span></div>
+           <div class="text-xs text-dim">Lowers tension &amp; raises loyalty · -1 Authority</div>
+         </button>
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Close</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-coup-act]').forEach(btn => {
+          btn.onclick = () => {
+            const act = btn.dataset.coupAct;
+            const low = state.cabinet.find(c => c.loyalty < 45);
+            if (act === 'purge') {
+              if (low) low.loyalty = 80, low.status = 'Replaced';
+              state.traits.authority = Math.min(10, (state.traits.authority || 5) + 2);
+              const rg = state.groups.find(g => g.id === 'rights'); if (rg) rg.sat = clamp(rg.sat - 8, 5, 100);
+              applyFx({ tension: 6, approval: 1 }, `Coup Plot Crushed: Purged ${plotterName}`);
+              showToast('Conspirators arrested & plot crushed');
+            } else if (act === 'guard') {
+              if (low) low.loyalty = 62, low.status = 'Watch';
+              applyFx({ treasury: -1.2, approval: 2, tension: -3 }, `Capital Secured: Guard deployed against ${plotterName}`);
+              showToast('Loyal guard deployed — plot thwarted');
+            } else {
+              if (low) low.loyalty = 74, low.status = 'Loyal';
+              state.traits.authority = Math.max(1, (state.traits.authority || 5) - 1);
+              applyFx({ tension: -6, loyalty: 5 }, `Coup Defused: Amnesty deal reached`);
+              showToast('Amnesty deal defused coup risk');
+            }
+            state.headlines.unshift(`SECURITY: Attempted coup plot tied to ${plotterName} has been contained.`);
+            dlg.close(); saveState(); render();
+          };
+        });
+      }
+    );
+  }
+
+  function openInquiryModal() {
+    ensureStrategicState();
+    state.whip.corruptionClean = false;
+    state.inquiryActive = true;
+    openActionDialog(
+      '🏛 Public Ethics Inquiry',
+      `<div class="card-inset mb-2">
+         <div class="text-xs text-dim">Sleaze Index is <strong class="${state.stats.sleaze>=7?'text-red':'text-gold'}">${state.stats.sleaze}</strong>. Opposition demands an independent corruption investigation.</div>
+       </div>
+       <div style="display:flex; flex-direction:column; gap:7px;">
+         <button type="button" class="briefing-choice-card" data-inq-act="testify">
+           <div class="row-between"><strong>Cooperate &amp; Testify Publicly</strong><span class="badge badge-emerald">+2 Integrity</span></div>
+           <div class="text-xs text-dim">Clears Corruption File · -3 Sleaze · -1% short-term approval</div>
+         </button>
+         <button type="button" class="briefing-choice-card" data-inq-act="scapegoat">
+           <div class="row-between"><strong>Sacrifice a Minister as Scapegoat</strong><span class="badge badge-gold">Damage Control</span></div>
+           <div class="text-xs text-dim">-4 Sleaze · +2 Hostile MPs · Cabinet loyalty drops</div>
+         </button>
+         <button type="button" class="briefing-choice-card" data-inq-act="bury">
+           <div class="row-between"><strong>Classify &amp; Bury the Report</strong><span class="badge badge-red">Risky</span></div>
+           <div class="text-xs" style="color:#fca5a5;">-2 Integrity · 50% chance of explosive press leak</div>
+         </button>
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Close</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-inq-act]').forEach(btn => {
+          btn.onclick = () => {
+            const act = btn.dataset.inqAct;
+            if (act === 'testify') {
+              state.whip.corruptionClean = true;
+              state.inquiryActive = false;
+              state.traits.integrity = Math.min(10, (state.traits.integrity || 6) + 2);
+              applyFx({ sleaze: -3, approval: -1, poll: 2 }, 'Inquiry Closed: PM testified transparently');
+              showToast('Corruption File cleared!');
+            } else if (act === 'scapegoat') {
+              state.whip.corruptionClean = true;
+              state.inquiryActive = false;
+              state.whip.hostile += 2;
+              applyFx({ sleaze: -4, loyalty: -5, approval: 1 }, 'Inquiry Closed: Minister resigned as scapegoat');
+              showToast('Scapegoat took the fall (-4 sleaze)');
+            } else {
+              state.traits.integrity = Math.max(1, (state.traits.integrity || 6) - 2);
+              const leaked = Math.random() < 0.5;
+              if (leaked) {
+                state.whip.hostile += 3;
+                applyFx({ sleaze: 3, approval: -5, poll: -4 }, 'LEAKED: Classified inquiry report hits front pages!');
+                showToast('Report LEAKED! (-5% approval)');
+              } else {
+                state.inquiryActive = false;
+                applyFx({ approval: 1 }, 'Inquiry quietly shelved for now');
+                showToast('Report buried without leak');
+              }
+            }
+            dlg.close(); saveState(); render();
+          };
+        });
+      }
+    );
+  }
+
+  function openElectionCampaignModal(forceNight = false) {
+    ensureStrategicState();
+    const el = state.election;
+    const total = state.stats.totalSeats;
+    const projSeats = clamp(Math.round(total * ((state.stats.poll + (el.campaignBoost || 0)) / 100) * 1.15), Math.round(total * 0.2), Math.round(total * 0.85));
+    const renderNightResult = (dlg) => {
+      const maj = Math.ceil(total / 2);
+      const outcome = projSeats >= maj ? 'MAJORITY VICTORY' : projSeats >= Math.round(total * 0.38) ? 'COALITION NEEDED' : 'DEFEAT / HANDOVER';
+      const badgeCls = projSeats >= maj ? 'badge-emerald' : projSeats >= Math.round(total * 0.38) ? 'badge-gold' : 'badge-red';
+      el.lastResult = `${outcome} (${projSeats}/${total} seats)`;
+      el.turnsLeft = el.totalTurns;
+      el.campaignBoost = 0;
+      state.stats.loyalMPs = projSeats;
+      state.whip.hostile = projSeats >= maj ? 2 : 6;
+      state.whip.wavering = projSeats >= maj ? 8 : 16;
+      if (projSeats >= maj) applyFx({ approval: 5, poll: 3 }, `Election Won: ${projSeats}/${total} seats`);
+      else applyFx({ approval: -3, tension: 4 }, `Election Result: ${outcome} (${projSeats}/${total})`);
+      state.headlines.unshift(`ELECTION NIGHT: ${state.party} secures ${projSeats}/${total} seats — ${outcome}!`);
+      saveState(); render();
+      dlg.querySelector('#elecBody').innerHTML = `
+        <div class="card-inset" style="text-align:center; padding:14px;">
+          <div class="badge ${badgeCls} mb-2">${outcome}</div>
+          <div style="font-size:28px; font-weight:900; color:#fff;">${projSeats} / ${total}</div>
+          <div class="text-xs text-dim mt-1">Seats Won · Majority Line: ${maj}</div>
+          <div class="bar-track mt-2" style="height:10px;"><div class="bar-fill ${projSeats>=maj?'bar-emerald':projSeats>=Math.round(total*0.38)?'bar-amber':'bar-red'}" style="width:${Math.round((projSeats/Math.max(1,total))*100)}%"></div></div>
+          <div class="text-xs text-dim mt-2">${projSeats>=maj?'Fresh mandate locked in. Parliament resets with renewed loyalty!':projSeats>=Math.round(total*0.38)?'Hung parliament! Keep allies close to pass budgets.':'You continue as Opposition / Caretaker coalition — rebuild and fight back.'}</div>
+        </div>`;
+      const foot = dlg.querySelector('#elecFoot');
+      if (foot) foot.innerHTML = `<button type="button" class="btn btn-gold btn-sm" data-close-dlg="dlgAction">Continue Campaign</button>`;
+      dlg.querySelectorAll('[data-close-dlg]').forEach(x => x.onclick = () => dlg.close());
+    };
+
+    openActionDialog(
+      '🗳 General Election Campaign',
+      `<div id="elecBody">
+         <div class="card-inset mb-2">
+           <div class="row-between text-xs"><span class="text-dim">Countdown</span><strong class="text-gold">${el.turnsLeft} ${state.settings.timeStep}s left</strong></div>
+           <div class="row-between text-xs mt-1"><span class="text-dim">Projected Seats</span><strong class="tabular text-emerald">${projSeats} / ${total}</strong></div>
+           <div class="row-between text-xs mt-1"><span class="text-dim">Campaign Momentum</span><strong class="tabular">+${el.campaignBoost || 0}%</strong></div>
+           ${el.lastResult ? `<div class="text-xs text-dim mt-1">Last Election: <strong>${esc(el.lastResult)}</strong></div>` : ''}
+         </div>
+         <div style="display:flex; flex-direction:column; gap:7px;">
+           <button type="button" class="briefing-choice-card" data-el-act="rally">
+             <div class="row-between"><strong>Hold National Campaign Rally</strong><span class="badge badge-gold">-${state.currency}0.5B</span></div>
+             <div class="text-xs" style="color:#34d399;">+3% momentum · +2% approval</div>
+           </button>
+           <button type="button" class="briefing-choice-card" data-el-act="debate">
+             <div class="row-between"><strong>Headline Leaders TV Debate</strong><span class="badge badge-cyan">Charisma/Intellect</span></div>
+             <div class="text-xs text-dim">Uses leader traits for a +5% momentum swing or -2% stumble.</div>
+           </button>
+           <button type="button" class="briefing-choice-card" data-el-act="grants">
+             <div class="row-between"><strong>Swing-Seat Infrastructure Blitz</strong><span class="badge badge-gold">-${state.currency}1.4B</span></div>
+             <div class="text-xs" style="color:#34d399;">+4% momentum in battleground districts</div>
+           </button>
+           <button type="button" class="briefing-choice-card" data-el-act="night">
+             <div class="row-between"><strong>Run Election Night Simulation Now</strong><span class="badge badge-emerald">Vote Count</span></div>
+             <div class="text-xs text-dim">Calls a snap election and counts all ${total} seats live.</div>
+           </button>
+         </div>
+       </div>`,
+      `<div id="elecFoot"><button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Close</button></div>`,
+      (dlg) => {
+        if (forceNight) { renderNightResult(dlg); return; }
+        dlg.querySelectorAll('[data-el-act]').forEach(btn => {
+          btn.onclick = () => {
+            const act = btn.dataset.elAct;
+            if (act === 'rally') {
+              el.campaignBoost = (el.campaignBoost || 0) + 3;
+              applyFx({ treasury: -0.5, approval: 2 }, 'Campaign Rally: Crowd energized');
+              dlg.close(); saveState(); render(); showToast('+3% Election Momentum!');
+            } else if (act === 'debate') {
+              const won = (state.traits.charisma + state.traits.intellect) + Math.floor(Math.random() * 4) >= 12;
+              if (won) { el.campaignBoost = (el.campaignBoost || 0) + 5; applyFx({ poll: 3, approval: 2 }, 'TV Debate WON!'); showToast('Debate WON! (+5% momentum)'); }
+              else { el.campaignBoost = Math.max(-5, (el.campaignBoost || 0) - 2); applyFx({ poll: -2 }, 'TV Debate stumbled'); showToast('Debate stumbled (-2% momentum)'); }
+              dlg.close(); saveState(); render();
+            } else if (act === 'grants') {
+              el.campaignBoost = (el.campaignBoost || 0) + 4;
+              applyFx({ treasury: -1.4, growth: 0.2 }, 'Swing-Seat Blitz funded');
+              dlg.close(); saveState(); render(); showToast('+4% Election Momentum!');
+            } else {
+              renderNightResult(dlg);
+            }
+          };
+        });
+      }
+    );
+  }
+
+  function openLeaderChat(countryKey) {
+    ensureStrategicState();
+    const c = COUNTRIES[countryKey];
+    if (!c) return;
+    const id = 'ldr_' + countryKey;
+    let chat = state.chats.find(x => x.id === id);
+    if (!chat) {
+      chat = {
+        id,
+        name: `${c.flag || '🌍'} ${c.name} Leadership`,
+        subtitle: `${c.system} · ${c.hq}`,
+        unread: 0,
+        time: `Turn ${state.turn}`,
+        messages: [
+          { who: 'them', text: `Greetings from ${c.hq}. We are ready to discuss trade, defense, airspace, or regional security with ${state.countryName}.`, time: `Turn ${state.turn}` }
+        ]
+      };
+      state.chats.unshift(chat);
+      saveState();
+    }
+    activeChatId = id;
+    currentView = 'chat';
+    render();
   }
 
   const VISA_PRESETS = [
@@ -5690,14 +6079,42 @@
     // Briefings PMQ & Opposition
     document.querySelectorAll('[data-pmq]').forEach(b => {
       b.onclick = () => {
+        ensureStrategicState();
         const k = b.dataset.pmq;
         state.pmq.answered = true;
-        if (k === 'deflect') applyFx({ approval: 1 }, 'PMQs: Deflected to economic record');
-        else if (k === 'attack') applyFx({ poll: 2, sleaze: 1 }, 'PMQs: Counter-attacked Opposition');
-        else applyFx({ loyalty: 3, approval: 1 }, 'PMQs: Committed to formal statement');
+        if (k === 'deflect') {
+          state.pmq.retort = 'Backbenchers nod calmly; the press calls it disciplined but cautious.';
+          applyFx({ approval: 1 }, 'PMQs: Deflected to economic record');
+        } else if (k === 'attack') {
+          state.traits.charisma = Math.min(10, (state.traits.charisma || 5) + 1);
+          state.pmq.retort = 'Roaring cheers from your side! Opposition cries foul as polls tick up.';
+          applyFx({ poll: 2, sleaze: 1 }, 'PMQs: Counter-attacked Opposition');
+        } else if (k === 'data') {
+          state.traits.intellect = Math.min(10, (state.traits.intellect || 6) + 1);
+          state.pmq.retort = 'Treasury figures silence the front bench. Editorial praise follows.';
+          applyFx({ approval: 2, poll: 1 }, 'PMQs: Cited official Treasury & Intel data');
+        } else {
+          state.traits.integrity = Math.min(10, (state.traits.integrity || 6) + 1);
+          state.pmq.retort = 'Measured statement reassures cabinet and steadies the news cycle.';
+          applyFx({ loyalty: 3, approval: 1 }, 'PMQs: Committed to formal statement');
+        }
         saveState(); render(); showToast('PMQs response delivered');
       };
     });
+    const btnPmqCust = document.getElementById('btnPmqCustomSend');
+    if (btnPmqCust) btnPmqCust.onclick = () => {
+      const inp = document.getElementById('pmqCustomInput');
+      const txt = inp ? inp.value.trim() : '';
+      if (!txt) return;
+      state.pmq.answered = true;
+      state.pmq.retort = `Your comeback (“${txt.slice(0, 60)}”) electrified the chamber and is routed to the AI GM.`;
+      saveState();
+      currentView = 'chat';
+      render();
+      executeDirective(`At PMQs, responding to "${state.pmq.question}": ${txt}`);
+    };
+    const btnElCamp = document.getElementById('btnOpenElectionCampaign');
+    if (btnElCamp) btnElCamp.onclick = () => openElectionCampaignModal(false);
     document.querySelectorAll('[data-opp]').forEach(b => {
       b.onclick = () => {
         const k = b.dataset.opp;
@@ -5806,6 +6223,20 @@
         saveState(); render();
       };
     });
+    const btnStartLdr = document.getElementById('btnStartLeaderChat');
+    if (btnStartLdr) btnStartLdr.onclick = () => {
+      const sel = document.getElementById('leaderChatSelect');
+      if (sel && sel.value) openLeaderChat(sel.value);
+    };
+    const btnNc = document.getElementById('btnOpenNcVote');
+    if (btnNc) btnNc.onclick = openNoConfidenceModal;
+    const btnCoup = document.getElementById('btnOpenCoupCheck');
+    if (btnCoup) btnCoup.onclick = () => {
+      const low = state.cabinet.find(c => c.loyalty < 45);
+      openCoupCrisisModal(low ? `${low.name} (${low.role})` : 'Dissident Military Wing');
+    };
+    const btnInq = document.getElementById('btnOpenInquiry');
+    if (btnInq) btnInq.onclick = openInquiryModal;
     const btnVisaW = document.getElementById('btnOpenVisaWorld');
     if (btnVisaW) btnVisaW.onclick = () => openVisaModal('US');
     const btnEnergyW = document.getElementById('btnOpenEnergyWorld');
