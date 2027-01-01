@@ -1254,6 +1254,58 @@
 .briefing-choice-text { font-size: 13px; color: #f3f4f6; line-height: 1.35; }
 .briefing-choice-fx { font-size: 11px; color: var(--emerald); font-weight: 600; }
 .briefing-choice-fx.neg { color: #fca5a5; }
+  /* ========== TIME PASS ANIMATION OVERLAY ========== */
+  .time-pass-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(6, 7, 10, 0.72);
+    backdrop-filter: blur(8px);
+    pointer-events: none;
+    animation: timePassFade 950ms ease forwards;
+  }
+  .time-pass-card {
+    width: min(86vw, 310px);
+    background: linear-gradient(180deg, rgba(24,25,30,0.96), rgba(12,13,16,0.98));
+    border: 1px solid rgba(212, 175, 99, 0.55);
+    border-radius: 16px;
+    padding: 18px 20px;
+    text-align: center;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 0 28px rgba(212, 175, 99, 0.16);
+    animation: timePassPop 950ms ease forwards;
+  }
+  .time-pass-bar {
+    height: 4px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 12px;
+  }
+  .time-pass-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #b89140, #f5d88c, #34d399);
+    animation: timePassSweep 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes timePassFade {
+    0% { opacity: 0; }
+    16% { opacity: 1; }
+    78% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @keyframes timePassPop {
+    0% { transform: scale(0.92) translateY(8px); }
+    18% { transform: scale(1) translateY(0); }
+    80% { transform: scale(1) translateY(0); }
+    100% { transform: scale(1.03) translateY(-6px); }
+  }
+  @keyframes timePassSweep {
+    0% { width: 0%; }
+    100% { width: 100%; }
+  }
 </style>
 </head>
 <body>
@@ -1599,6 +1651,10 @@
         <button type="button" class="top-tab" role="tab" data-view="briefings" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>
           Briefings
+        </button>
+        <button type="button" class="top-tab hidden" id="tabOpposition" role="tab" data-view="opposition" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 8h14M5 8l-2 6a2 2 0 0 0 4 0L5 8zm14 0l-2 6a2 2 0 0 0 4 0l-2-6z"/></svg>
+          Opposition
         </button>
       </nav>
     </div>
@@ -2992,6 +3048,28 @@
     saveState();
     render();
     try { window.scrollTo(0, 0); } catch (_) {}
+    showTimePassAnimation(state.turn - 1, state.turn, `${state.date.day} ${MONTHS[state.date.month]} ${state.date.year}`, state.lastWeekBanner.summary);
+  }
+
+  function showTimePassAnimation(prevTurn, nextTurn, dateStr, summary) {
+    try {
+      const old = document.getElementById('timePassOverlay');
+      if (old) old.remove();
+      const el = document.createElement('div');
+      el.id = 'timePassOverlay';
+      el.className = 'time-pass-overlay';
+      const step = (state?.settings?.timeStep || 'week').toUpperCase();
+      el.innerHTML = `
+        <div class="time-pass-card">
+          <div class="text-xs text-gold" style="letter-spacing:0.12em; font-weight:800;">⏳ TIME ADVANCED</div>
+          <div style="font-size:22px; font-weight:900; color:#fff; margin:6px 0 2px;">${step} ${prevTurn} → ${nextTurn}</div>
+          <div style="font-size:13px; color:var(--gold-bright); font-weight:700;">${esc(dateStr)}</div>
+          <div class="text-xs text-dim mt-1">${esc(summary || 'Timers ticked · Budgets held · Briefings updated')}</div>
+          <div class="time-pass-bar"><div class="time-pass-fill"></div></div>
+        </div>`;
+      document.body.appendChild(el);
+      setTimeout(() => { try { el.remove(); } catch (_) {} }, 1000);
+    } catch (_) {}
   }
 
   /* ==================== HYBRID FREE-TEXT DIRECTIVE PARSER ==================== */
@@ -3634,6 +3712,8 @@
       const target = btn.dataset.view;
       btn.setAttribute('aria-selected', target === currentView ? 'true' : 'false');
     });
+    const tabOpp = document.getElementById('tabOpposition');
+    if (tabOpp) tabOpp.classList.toggle('hidden', !/opposition/i.test(state.role || ''));
 
     const fab = document.getElementById('fabAdvance');
     const sticky = document.getElementById('stickyDirective');
@@ -3758,31 +3838,8 @@
         }).join('') || '<div class="text-xs text-dim">No files in this category.</div>'}
       </div>`;
 
-    const isOpp = /opposition/i.test(state.role || '');
-    const oppPanelHtml = isOpp ? `
-      <div class="card card-red" id="oppositionCommandCard">
-        <div class="card-label">
-          <span>⚖ Opposition Leader Command · ${esc(state.countryName)}</span>
-          <span class="badge badge-gold">Shadow Gov</span>
-        </div>
-        <div class="text-xs text-dim mb-2">As <strong>Leader of Opposition</strong> (${esc(state.party)}), challenge the ruling government under <em>${esc(state.governance?.constitution || 'national law')}</em>.</div>
-        <div class="two-grid mb-2" style="gap:6px;">
-          <button type="button" class="btn btn-sm" data-opp-cmd="coalition">🤝 Build Coalition</button>
-          <button type="button" class="btn btn-sm btn-gold" data-opp-cmd="vonc">⚖ No-Confidence Vote</button>
-          <button type="button" class="btn btn-sm" data-opp-cmd="strike">📢 General Strike</button>
-          <button type="button" class="btn btn-sm" data-opp-cmd="leak">🗞 Leak Scandal</button>
-          <button type="button" class="btn btn-sm btn-red" data-opp-cmd="assassinate">🎯 Plot Assassination</button>
-          <button type="button" class="btn btn-sm btn-red" data-opp-cmd="coup">🪖 Military Coup</button>
-        </div>
-        <div class="row" style="gap:6px;">
-          <input id="oppDirectiveInput" type="text" class="input" placeholder="Opposition directive (e.g. boycott budget, rally capital)…" />
-          <button type="button" class="btn btn-gold btn-sm" id="btnOppDirectiveSend">Send</button>
-        </div>
-      </div>` : '';
-
     return `
       ${bsHtml}
-      ${oppPanelHtml}
       ${thisWeekCard}
 
       <div class="card">
@@ -4663,6 +4720,44 @@
     `;
   }
 
+  function renderOpposition() {
+    ensureStrategicState();
+    return `
+      <div class="section-head">
+        <div>
+          <div class="section-title">Opposition Leader Command</div>
+          <div class="section-sub">${esc(state.countryName)} · ${esc(state.party)} · Shadow Government</div>
+        </div>
+      </div>
+
+      <div class="card card-red" id="oppositionCommandCard">
+        <div class="card-label">
+          <span>⚖ Shadow Cabinet &amp; Direct Action</span>
+          <span class="badge badge-gold">Opposition</span>
+        </div>
+        <div class="text-xs text-dim mb-2">As <strong>Leader of Opposition</strong> (${esc(state.party)}), challenge the ruling government under <em>${esc(state.governance?.constitution || 'national law')}</em>.</div>
+        <div class="two-grid mb-2" style="gap:6px;">
+          <button type="button" class="btn btn-sm" data-opp-cmd="coalition">🤝 Build Coalition</button>
+          <button type="button" class="btn btn-sm btn-gold" data-opp-cmd="vonc">⚖ No-Confidence Vote</button>
+          <button type="button" class="btn btn-sm" data-opp-cmd="strike">📢 General Strike</button>
+          <button type="button" class="btn btn-sm" data-opp-cmd="leak">🗞 Leak Scandal</button>
+          <button type="button" class="btn btn-sm btn-red" data-opp-cmd="assassinate">🎯 Plot Assassination</button>
+          <button type="button" class="btn btn-sm btn-red" data-opp-cmd="coup">🪖 Military Coup</button>
+        </div>
+        <div class="row" style="gap:6px;">
+          <input id="oppDirectiveInput" type="text" class="input" placeholder="Opposition directive (e.g. boycott budget, rally capital)…" />
+          <button type="button" class="btn btn-gold btn-sm" id="btnOppDirectiveSend">Send</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label"><span>Live Election &amp; Approval Gap</span><span class="gold-text">Poll ${state.stats.poll}%</span></div>
+        <div class="text-xs text-dim mb-2">Current Parliament: <strong>${state.stats.loyalMPs}</strong> / ${state.stats.totalSeats} seats · Next election in <strong>${state.election?.turnsLeft ?? 24}</strong> ${state.settings.timeStep}s.</div>
+        <button type="button" class="btn btn-gold btn-sm btn-block" id="btnOpenElectionCampaign">Open Election Campaign →</button>
+      </div>
+    `;
+  }
+
   /* ==================== MAIN RENDER ==================== */
   function render() {
     if (!state) return;
@@ -4674,6 +4769,7 @@
       case 'chat': main.innerHTML = renderChat(); break;
       case 'rnd': main.innerHTML = renderRnd(); break;
       case 'briefings': main.innerHTML = renderBriefings(); break;
+      case 'opposition': main.innerHTML = renderOpposition(); break;
       case 'cabinet': main.innerHTML = renderCabinet(); break;
       case 'bills': main.innerHTML = renderBills(); break;
       case 'world': main.innerHTML = renderWorld(); break;
