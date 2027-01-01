@@ -2606,6 +2606,32 @@
       if (r.rival < 100) r.rival = Math.min(100, r.rival + Math.floor(Math.random() * 3 + 1));
     });
 
+    // Drift 8 Protest & Interest Groups dynamically with live stats
+    state.groups.forEach(g => {
+      let d = 0;
+      if (g.id === 'economy') d = state.stats.growth >= 2 ? 1 : state.stats.inflation > 5 ? -2 : 0;
+      else if (g.id === 'unions') d = state.stats.inflation > 4.5 ? -2 : state.stats.unemp < 5 ? 1 : 0;
+      else if (g.id === 'environment') d = Math.random() < 0.35 ? -1 : 0;
+      else if (g.id === 'rights') d = state.stats.sleaze >= 8 || state.stats.tension > 70 ? -2 : 0;
+      else if (g.id === 'energy') d = state.stats.inflation > 5 ? -1 : 1;
+      else if (g.id === 'farmers') d = state.stats.inflation > 4 ? -1 : 0;
+      else if (g.id === 'students') d = state.stats.approval >= 52 ? 1 : -1;
+      else if (g.id === 'veterans') d = state.stats.defcon <= 3 ? 1 : 0;
+      g.sat = clamp(g.sat + d, 5, 100);
+    });
+    const angryGroup = state.groups.find(g => g.sat < 35);
+    if (angryGroup && Math.random() < 0.45) {
+      state.inTray.unshift({
+        id: 'pg_' + Date.now(),
+        tag: 'URGENT',
+        cat: 'Media',
+        title: `Street Protest: ${angryGroup.name} (${angryGroup.sat}%)`,
+        meta: `Demand: ${angryGroup.demand} · Respond in Briefings`,
+        age: 'new',
+        ageWeeks: 0
+      });
+    }
+
     // Subtle economic drift & carryover budget check
     const s = state.stats;
     state.budget.held = true;
@@ -3415,6 +3441,7 @@
       <div class="card ${awaitingCount ? 'card-gold' : ''}" id="thisWeekCard">
         <div class="card-label" style="align-items:center; flex-wrap:wrap; gap:6px;">
           <span>THIS WEEK · ${state.settings.timeStep.toUpperCase()} ${state.turn} (${state.inTray.length})</span>
+          <span class="chip chip-cyan" style="padding:2px 7px; font-size:10px;">IN FLIGHT: ${state.timers.length}</span>
           ${awaitingCount
             ? `<span class="reply-pill">${awaitingCount} awaiting reply</span>`
             : `<span class="badge badge-emerald">Ready to advance</span>`}
@@ -3492,16 +3519,30 @@
         </div>
       </div>
 
-      <div class="card card-gold">
+      <div class="card card-gold" id="manifestoTrackCard">
         <div class="card-label">
           <span>${esc(state.flag || '🏳')} ${esc(state.leaderName || 'Chief Executive')} · ${esc(state.party)}</span>
           <span class="badge badge-gold">${Math.round((s.loyalMPs/s.totalSeats)*100)}% Seats</span>
         </div>
         <div class="text-xs text-dim mb-2"><strong>Background:</strong> ${esc(state.background || 'Economist & Technocrat')} · <strong>Role:</strong> ${esc(state.role)}</div>
-        <div class="text-xs text-gold" style="font-weight:700; margin-bottom:3px;">Election Promises / Manifesto:</div>
-        <ul style="padding-left:15px; font-size:11.5px; color:#d1d5db; display:flex; flex-direction:column; gap:2px;">
-          ${(state.promises || ['Stabilize the economy', 'Modernize national defence']).map(p => `<li>${esc(p)}</li>`).join('')}
-        </ul>
+        <div class="row-between mb-1">
+          <div class="text-xs text-gold" style="font-weight:700;">Manifesto Progress Tracker</div>
+          <span class="text-xs text-dim">${(ensureStrategicState(), (state.manifestoTrack || []).filter(m=>m.status==='Delivered').length)}/${(state.manifestoTrack || []).length} Delivered</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:5px;">
+          ${(state.manifestoTrack || []).map((m, idx) => {
+            const bCls = m.status === 'Delivered' ? 'badge-emerald' : m.status === 'In Progress' ? 'badge-gold' : 'chip';
+            const nextLbl = m.status === 'Pending' ? 'Start' : m.status === 'In Progress' ? 'Deliver' : 'Done ✓';
+            return `
+              <div class="card-inset row-between" style="gap:8px; padding:6px 8px;">
+                <div style="font-size:11.5px; color:#e5e7eb; flex:1;">${esc(m.text)}</div>
+                <div class="row" style="gap:5px; flex-shrink:0;">
+                  <span class="${bCls}" style="font-size:9.5px; padding:2px 6px; border-radius:4px;">${esc(m.status)}</span>
+                  ${m.status !== 'Delivered' ? `<button type="button" class="btn btn-gold btn-sm" style="padding:2px 7px; font-size:10px;" data-manifesto-adv="${idx}">${nextLbl}</button>` : ''}
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
       </div>
 
       <div class="card">
@@ -3566,6 +3607,7 @@
           <button type="button" class="btn btn-sm" data-open-build="energy">⚡ Energy &amp; Grid</button>
           <button type="button" class="btn btn-sm" data-open-build="agriculture">🌾 Agriculture</button>
           <button type="button" class="btn btn-sm" data-open-build="business">🏢 Business &amp; SEZs</button>
+          <button type="button" class="btn btn-sm" data-open-build="mining">⛏ Mining &amp; Minerals</button>
         </div>
       </div>
 
@@ -3816,6 +3858,26 @@
         </div>
       </div>
 
+      <div class="card card-gold">
+        <div class="card-label"><span>Protest &amp; Interest Groups (8)</span><span class="gold-text">Tap to Respond</span></div>
+        <div style="display:flex; flex-direction:column; gap:7px;">
+          ${(ensureStrategicState(), state.groups).map(g => {
+            const cls = g.sat < 35 ? 'badge-red' : g.sat < 60 ? 'badge-gold' : 'badge-emerald';
+            const barCls = g.sat < 35 ? 'bar-red' : g.sat < 60 ? 'bar-amber' : 'bar-emerald';
+            const st = g.sat < 35 ? 'Protest Risk' : g.sat < 60 ? 'Restless' : 'Allied';
+            return `
+              <button type="button" class="card-inset" data-open-group="${g.id}" style="text-align:left; cursor:pointer; width:100%;">
+                <div class="row-between">
+                  <strong style="font-size:12.5px;">${g.icon} ${esc(g.name)}</strong>
+                  <span class="badge ${cls}">${st} · ${g.sat}%</span>
+                </div>
+                <div class="text-xs text-dim mt-1">${esc(g.demand)}</div>
+                <div class="bar-track" style="height:5px; margin-top:4px;"><div class="bar-fill ${barCls}" style="width:${g.sat}%"></div></div>
+              </button>`;
+          }).join('')}
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-label"><span>Live Media Wire</span></div>
         ${state.headlines.slice(0, 6).map(h => `
@@ -3825,7 +3887,12 @@
   }
 
   function renderCabinet() {
+    ensureStrategicState();
     const avgLoy = Math.round(state.cabinet.reduce((a,c)=>a+c.loyalty,0) / Math.max(1, state.cabinet.length));
+    const tr = state.traits;
+    const w = state.whip;
+    const ncPct = Math.min(100, Math.round((w.hostile / Math.max(1, w.ncThreshold)) * 100));
+    const ncDanger = w.hostile >= w.ncThreshold * 0.7;
     return `
       <div class="section-head">
         <div>
@@ -3833,6 +3900,51 @@
           <div class="section-sub">Avg Loyalty: ${avgLoy}% · ${state.cabinet.length} Senior Posts</div>
         </div>
         <button type="button" class="btn btn-gold btn-sm" id="btnHireMinister">+ Hire</button>
+      </div>
+
+      <div class="card">
+        <div class="card-label">
+          <span>Leader Traits</span>
+          <span class="badge badge-gold">PM Profile</span>
+        </div>
+        <div class="kpi-mini-grid" style="margin-top:4px;">
+          <div class="kpi-mini"><div class="kpi-mini-label">Authority</div><div class="kpi-mini-val text-gold">${tr.authority}/10</div></div>
+          <div class="kpi-mini"><div class="kpi-mini-label">Charisma</div><div class="kpi-mini-val text-emerald">${tr.charisma}/10</div></div>
+          <div class="kpi-mini"><div class="kpi-mini-label">Intellect</div><div class="kpi-mini-val">${tr.intellect}/10</div></div>
+          <div class="kpi-mini"><div class="kpi-mini-label">Integrity</div><div class="kpi-mini-val ${tr.integrity<4?'text-red':'text-emerald'}">${tr.integrity}/10</div></div>
+        </div>
+      </div>
+
+      <div class="card ${ncDanger ? 'card-red' : 'card-gold'}" id="chiefWhipCard">
+        <div class="card-label">
+          <span>⚡ Chief Whip &amp; Rebellion Tracker</span>
+          <span class="badge ${w.corruptionClean ? 'badge-emerald' : 'badge-red'}">${w.corruptionClean ? 'Corruption File: Clean' : 'Corruption File: Active'}</span>
+        </div>
+        <div class="two-grid text-xs mb-2">
+          <div>
+            <div class="row-between"><span class="text-dim">Hostile MPs</span><strong class="tabular ${ncDanger?'text-red':'text-gold'}">${w.hostile} / ${w.ncThreshold}</strong></div>
+            <div class="bar-track" style="height:5px;"><div class="bar-fill ${ncDanger?'bar-red':'bar-amber'}" style="width:${ncPct}%"></div></div>
+            <div class="text-xs text-dim mt-1">NC vote fires at <strong>${w.ncThreshold}</strong> hostile</div>
+          </div>
+          <div>
+            <div class="row-between"><span class="text-dim">Wavering MPs</span><strong class="tabular">${w.wavering}</strong></div>
+            <div class="bar-track" style="height:5px;"><div class="bar-fill bar-cyan" style="width:${Math.min(100, w.wavering*4)}%"></div></div>
+            <div class="text-xs text-dim mt-1">Target for whips &amp; grants</div>
+          </div>
+        </div>
+        <div class="text-xs text-gold mb-1" style="font-weight:700;">Ambitious Backbenchers</div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          ${w.ambitious.map(mp => `
+            <div class="card-inset row-between" style="gap:8px; padding:7px 9px;">
+              <div>
+                <div style="font-size:12px; font-weight:700;">${esc(mp.name)} <span class="text-xs text-dim">· ${esc(mp.wing)}</span></div>
+                <div class="text-xs text-dim">${esc(mp.seat)} · ${esc(mp.ambition)}</div>
+              </div>
+              ${mp.coopted
+                ? `<span class="badge badge-emerald">Co-opted</span>`
+                : `<button type="button" class="btn btn-gold btn-sm" data-coopt-mp="${mp.id}">Coopt</button>`}
+            </div>`).join('')}
+        </div>
       </div>
 
       ${state.cabinet.map(m => {
@@ -3991,15 +4103,18 @@
         <div class="card-label"><span>Trade, Visas, Sanctions &amp; Energy</span><span class="gold-text">Bilateral</span></div>
         <div class="row wrap" style="gap:6px;">
           <button type="button" class="btn btn-sm btn-gold" id="btnOpenTradeDeal">📦 Trade Deal</button>
+          <button type="button" class="btn btn-sm" id="btnOpenIntlRel">🌐 Intl Relations</button>
+          <button type="button" class="btn btn-sm" id="btnOpenFlights">✈ Flights &amp; Airspace</button>
           <button type="button" class="btn btn-sm" id="btnOpenVisaWorld">🛂 Visa Agreement</button>
           <button type="button" class="btn btn-sm" id="btnOpenEnergyWorld">⚡ Energy Accord</button>
           <button type="button" class="btn btn-sm btn-red" id="btnImposeSanction">⛔ Impose Sanctions</button>
           <button type="button" class="btn btn-sm btn-emerald" id="btnRemoveSanction">🟢 Remove Sanctions</button>
         </div>
-        ${(ensureStrategicState(), state.sanctions.length) ? `
+        ${(ensureStrategicState(), (state.sanctions.length || state.flights.length)) ? `
           <div class="row wrap mt-2" style="gap:5px;">
             ${state.sanctions.map(s => `<span class="chip chip-red">⛔ ${esc(s.country)} · ${esc(s.sector.split(' ')[0])}</span>`).join('')}
-          </div>` : `<div class="text-xs text-dim mt-2">No active bilateral sanctions.</div>`}
+            ${state.flights.slice(0,4).map(f => `<span class="chip ${f.banned?'chip-red':'chip-cyan'}">✈ ${esc(f.country)} · ${f.banned?'Banned':'Route'}</span>`).join('')}
+          </div>` : `<div class="text-xs text-dim mt-2">No active bilateral sanctions or air bans.</div>`}
       </div>
 
       <div class="card">
@@ -4653,6 +4768,19 @@
     if (!Array.isArray(state.projects)) state.projects = [];
     if (!Array.isArray(state.bases)) state.bases = [];
     if (!Array.isArray(state.deployments)) state.deployments = [];
+    if (!Array.isArray(state.flights)) state.flights = [];
+    if (!Array.isArray(state.groups)) {
+      state.groups = [
+        { id: 'economy', name: 'Economy & Business Group', icon: '💼', sat: 64, focus: 'Taxes, inflation, investment & growth', demand: 'Cut corporate red tape and stabilize currency.' },
+        { id: 'unions', name: 'Labor & Trade Unions', icon: '🛠', sat: 58, focus: 'Wages, jobs, rail & public sector', demand: 'Raise wages to match inflation.' },
+        { id: 'environment', name: 'Environment & Climate Group', icon: '🌿', sat: 52, focus: 'Clean air, renewables & emissions', demand: 'Phase out coal and protect forests.' },
+        { id: 'rights', name: 'Human Rights & Liberties Group', icon: '⚖', sat: 60, focus: 'Free press, courts & civil rights', demand: 'End emergency crackdowns and protect NGOs.' },
+        { id: 'energy', name: 'Energy & Industrial Lobby', icon: '⚡', sat: 62, focus: 'Oil, gas, grid reliability & pricing', demand: 'Expand power capacity and fuel subsidies.' },
+        { id: 'farmers', name: 'Farmers & Agriculture Group', icon: '🌾', sat: 55, focus: 'Fertilizer, irrigation & crop prices', demand: 'Guarantee minimum crop support prices.' },
+        { id: 'students', name: 'Students & Youth Movement', icon: '🎓', sat: 50, focus: 'Tuition, tech jobs & housing', demand: 'Fund scholarships and affordable housing.' },
+        { id: 'veterans', name: 'Veterans & Security Lobby', icon: '🎖', sat: 66, focus: 'Defense pay, readiness & veterans', demand: 'Modernize equipment and protect pensions.' }
+      ];
+    }
     if (!Array.isArray(state.races)) {
       state.races = [
         { id: 'production', name: 'Production & Industry Race', icon: '🏭', you: 38, rival: 44, rivalName: 'China', cost: 2.0, fx: { growth: 0.4, treasury: 1.0, approval: 1 } },
@@ -4661,6 +4789,31 @@
         { id: 'alliance_rnd', name: 'Alliance Research Race', icon: '🤝', you: 35, rival: 39, rivalName: 'EU Bloc', cost: 1.6, fx: { leaderRel: 5, growth: 0.2, approval: 1 } },
         { id: 'agriculture', name: 'Agriculture & Food Race', icon: '🌾', you: 40, rival: 42, rivalName: 'India', cost: 1.5, fx: { inflation: -0.3, approval: 2, growth: 0.2 } }
       ];
+    }
+    if (!state.traits || typeof state.traits !== 'object') {
+      state.traits = { authority: 5, charisma: 5, intellect: 6, integrity: 6 };
+    }
+    if (!state.whip || typeof state.whip !== 'object') {
+      const ncThr = Math.max(8, Math.round((state.stats?.totalSeats || 342) * 0.14));
+      state.whip = {
+        hostile: 4,
+        wavering: 12,
+        ncThreshold: ncThr,
+        corruptionClean: true,
+        ambitious: [
+          { id: 'mp_1', name: 'Deputy Chair Malik', wing: 'Conservative Wing', seat: 'North District', ambition: 'Wants Junior Cabinet Post', coopted: false },
+          { id: 'mp_2', name: 'Backbencher Chen', wing: 'Fiscal Hawks', seat: 'Harbour East', ambition: 'Wants Budget Committee Chair', coopted: false },
+          { id: 'mp_3', name: 'MP Vance-Khoury', wing: 'Reform Faction', seat: 'Central Ward', ambition: 'Wants Regional Grant Pledge', coopted: false }
+        ]
+      };
+    }
+    if (!Array.isArray(state.manifestoTrack)) {
+      const pList = (state.promises && state.promises.length) ? state.promises : ['Stabilize the economy', 'Modernize national defence'];
+      state.manifestoTrack = pList.map((txt, i) => ({
+        id: 'mf_' + i,
+        text: txt,
+        status: i === 0 ? 'In Progress' : 'Pending'
+      }));
     }
   }
 
@@ -4847,6 +5000,12 @@
     business: [
       { name: 'Special Economic & Export Zone', cost: -1.6, turns: 3, effect: '+0.4% growth · +2% jobs boost', risk: 'Lower short-term tax yield', info: 'Tax-incentivized manufacturing and foreign direct investment hub.' },
       { name: 'AI & Startup Innovation Park', cost: -1.5, turns: 3, effect: '+0.3% growth · Tech talent retention', risk: 'High competition for skilled workers', info: 'Venture-backed R&D campus boosting high-value exports.' }
+    ],
+    mining: [
+      { name: 'Rare Earths & Critical Minerals Mine', cost: -2.0, turns: 4, effect: '+0.4% growth · High-tech export leverage', risk: 'Environment group protests (-8% env sat)', info: 'Extracts neodymium, lithium, and cobalt for chips and EVs.' },
+      { name: 'Copper, Gold & Deep-Shaft Complex', cost: -1.8, turns: 3, effect: '+2.5B reserve upside · +0.3% growth', risk: 'Worker safety & union demands', info: 'Major state/private joint-venture mining concession.' },
+      { name: 'Offshore Gas & Mineral Rig', cost: -2.8, turns: 4, effect: '-0.3% inflation · Energy independence', risk: 'Maritime tension & oil spill risk', info: 'Expands offshore hydrocarbon and seabed extraction.' },
+      { name: 'National Mining Licensing Reform', cost: -0.6, turns: 2, effect: '+0.2% growth · -1 sleaze · Foreign investment', risk: 'Local resource-nationalism backlash', info: 'Transparent auctions for private & allied mining rights.' }
     ]
   };
 
@@ -4891,6 +5050,7 @@
            <option value="energy" ${cat==='energy'?'selected':''}>⚡ Energy, Nuclear &amp; Grid</option>
            <option value="agriculture" ${cat==='agriculture'?'selected':''}>🌾 Agriculture &amp; Food Security</option>
            <option value="business" ${cat==='business'?'selected':''}>🏢 Business, SEZs &amp; Tech Parks</option>
+           <option value="mining" ${cat==='mining'?'selected':''}>⛏ Mining &amp; Critical Minerals</option>
          </select>
        </div>
        <div id="buildPresetList" style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto; margin-bottom:10px;"></div>
@@ -5016,6 +5176,180 @@
           }, `Deployed ${force} to ${cName}`);
           state.headlines.unshift(`DEPLOYMENT: ${state.countryName} sends ${force} to ${cName} (${stance}).`);
           saveState(); dlg.close(); render(); showToast(`Deployed to ${cName}!`);
+        };
+      }
+    );
+  }
+
+  const INTL_REL_PRESETS = [
+    { name: 'State Visit & Joint Summit', cost: -0.4, effect: '+8 relations · -4 tension · +1% approval', risk: 'Low · Press scrutiny over optics', info: 'High-profile bilateral leaders summit to reset ties.' },
+    { name: 'Diplomatic Normalization Pact', cost: -0.5, effect: '+12 relations · -8 tension · Trade boost', risk: 'Hardline domestic backlash (-2 loyalty)', info: 'Reopens embassies and launches full bilateral channels.' },
+    { name: 'Peace Mediation & Back-Channel', cost: -0.3, effect: '-6 global tension · +6 ally rel', risk: 'Minimal · Leaks could stall talks', info: 'Positions your country as a neutral crisis broker.' },
+    { name: 'Recall Ambassador / Formal Protest', cost: -0.1, effect: '+1% approval · Signals firm red line', risk: '-10 relations · +6 tension', info: 'Recalls envoy and freezes bilateral ministerial visits.' },
+    { name: 'Publicly Condemn & Expel Attaché', cost: -0.1, effect: '+2% approval · Strong domestic signal', risk: '-15 relations · +10 tension · Tit-for-tat', info: 'Issues harsh UN/press statement and expels diplomats.' }
+  ];
+
+  function openIntlRelationsModal(defaultCountry = '') {
+    ensureStrategicState();
+    let sel = INTL_REL_PRESETS[0];
+    openActionDialog(
+      '🌐 International Relations & Diplomacy',
+      `<div class="field"><label for="irCountry">Target Country</label><select id="irCountry" class="select">${countryOptionsHtml(defaultCountry || 'CN')}</select></div>
+       <div style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto; margin-bottom:10px;">
+         ${INTL_REL_PRESETS.map((p, i) => `
+           <button type="button" class="briefing-choice-card" data-ir-p="${i}" style="${i===0?'border-color:var(--gold);':''}">
+             <div class="row-between"><strong style="font-size:12.5px;">${esc(p.name)}</strong><span class="badge badge-gold">${state.currency}${Math.abs(p.cost)}B</span></div>
+             <div class="text-xs text-dim">${esc(p.info)}</div>
+             <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> ${esc(p.effect)}</div>
+             <div class="text-xs" style="color:#fca5a5;"><strong>What could happen:</strong> ${esc(p.risk)}</div>
+           </button>`).join('')}
+       </div>
+       <div class="field"><label for="irCustom">Custom Diplomatic Action</label><input id="irCustom" class="input" value="${esc(sel.name)}" /></div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnDoIR">Send Diplomatic Order</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-ir-p]').forEach(btn => {
+          btn.onclick = () => {
+            sel = INTL_REL_PRESETS[Number(btn.dataset.irP)];
+            dlg.querySelectorAll('[data-ir-p]').forEach(x => x.style.borderColor = '');
+            btn.style.borderColor = 'var(--gold)';
+            document.getElementById('irCustom').value = sel.name;
+          };
+        });
+        document.getElementById('btnDoIR').onclick = () => {
+          const ck = document.getElementById('irCountry').value;
+          const cName = COUNTRIES[ck]?.name || ck;
+          const act = document.getElementById('irCustom').value.trim() || sel.name;
+          const hostile = /recall|condemn|expel/i.test(act);
+          applyFx({
+            treasury: sel.cost,
+            leaderRel: hostile ? -8 : 7,
+            tension: hostile ? 8 : -5,
+            approval: hostile ? 1 : 1,
+            loyalty: act.includes('Normalization') ? -2 : 0
+          }, `Intl Relations (${cName}): ${act}`);
+          state.headlines.unshift(`FOREIGN AFFAIRS: ${state.countryName} executes “${act}” with ${cName}.`);
+          saveState(); dlg.close(); render(); showToast(`Diplomacy sent to ${cName}`);
+        };
+      }
+    );
+  }
+
+  const FLIGHT_PRESETS = [
+    { name: 'Direct Commercial Air Corridor', cost: -0.3, effect: '+0.2% growth · +4 relations · Tourism boost', risk: 'Low · Aviation fuel cost exposure', info: 'Opens daily direct flights between both capitals.' },
+    { name: 'Air Cargo & Trade Bridge', cost: -0.4, effect: '+0.3% growth · Faster supply chains', risk: 'Low · Customs backlog risk', info: 'Dedicated freighter routes for high-value exports.' },
+    { name: 'Open-Skies Airspace Agreement', cost: -0.2, effect: '+5 relations · Lower ticket & freight prices', risk: 'Minor local airline pushback', info: 'Grants mutual overflight and landing rights.' },
+    { name: 'Close Airspace / Flight Ban', cost: -0.2, effect: 'Strong diplomatic pressure · +1% approval', risk: '+10 tension · Longer flight detours', info: 'Bans target carriers from national airspace & airports.' },
+    { name: 'Emergency Evacuation Airlift', cost: -0.9, effect: '+3% approval · +2 loyalty · Citizens rescued', risk: 'High operational risk in crisis zones', info: 'Charters military/civil aircraft to extract citizens.' }
+  ];
+
+  function openFlightsModal(defaultCountry = '') {
+    ensureStrategicState();
+    let sel = FLIGHT_PRESETS[0];
+    openActionDialog(
+      '✈ Flights, Routes & Airspace',
+      `<div class="field"><label for="flCountry">Partner / Target Country</label><select id="flCountry" class="select">${countryOptionsHtml(defaultCountry || 'TR')}</select></div>
+       <div style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto; margin-bottom:10px;">
+         ${FLIGHT_PRESETS.map((p, i) => `
+           <button type="button" class="briefing-choice-card" data-fl-p="${i}" style="${i===0?'border-color:var(--gold);':''}">
+             <div class="row-between"><strong style="font-size:12.5px;">${esc(p.name)}</strong><span class="badge badge-gold">${state.currency}${Math.abs(p.cost)}B</span></div>
+             <div class="text-xs text-dim">${esc(p.info)}</div>
+             <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> ${esc(p.effect)}</div>
+             <div class="text-xs" style="color:#fca5a5;"><strong>What could happen:</strong> ${esc(p.risk)}</div>
+           </button>`).join('')}
+       </div>
+       <div class="field"><label for="flCustom">Route / Airspace Order</label><input id="flCustom" class="input" value="${esc(sel.name)}" /></div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnDoFlight">Apply Flight Order</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-fl-p]').forEach(btn => {
+          btn.onclick = () => {
+            sel = FLIGHT_PRESETS[Number(btn.dataset.flP)];
+            dlg.querySelectorAll('[data-fl-p]').forEach(x => x.style.borderColor = '');
+            btn.style.borderColor = 'var(--gold)';
+            document.getElementById('flCustom').value = sel.name;
+          };
+        });
+        document.getElementById('btnDoFlight').onclick = () => {
+          const ck = document.getElementById('flCountry').value;
+          const cName = COUNTRIES[ck]?.name || ck;
+          const name = document.getElementById('flCustom').value.trim() || sel.name;
+          const isBan = /ban|close/i.test(name);
+          state.flights.unshift({ id: 'fl_' + Date.now(), name, country: cName, key: ck, banned: isBan });
+          applyFx({
+            treasury: sel.cost,
+            growth: isBan ? -0.1 : 0.2,
+            leaderRel: isBan ? -6 : 4,
+            tension: isBan ? 8 : 0,
+            approval: name.includes('Evacuation') ? 3 : 1
+          }, `Aviation (${cName}): ${name}`);
+          state.headlines.unshift(`AVIATION: ${state.countryName} enacts “${name}” (${cName}).`);
+          saveState(); dlg.close(); render(); showToast(`${name} applied (${cName})`);
+        };
+      }
+    );
+  }
+
+  function openGroupActionModal(groupId) {
+    ensureStrategicState();
+    const g = state.groups.find(x => x.id === groupId);
+    if (!g) return;
+    openActionDialog(
+      `${g.icon} ${g.name}`,
+      `<div class="text-xs text-dim mb-1"><strong>Focus:</strong> ${esc(g.focus)}</div>
+       <div class="text-xs text-gold mb-2"><strong>Key Demand:</strong> “${esc(g.demand)}”</div>
+       <div class="card-inset mb-2"><div class="row-between text-xs"><span>Current Satisfaction</span><strong class="tabular ${g.sat>=60?'text-emerald':g.sat>=40?'text-gold':'text-red'}">${g.sat}%</strong></div>
+       <div class="bar-track"><div class="bar-fill ${g.sat>=60?'bar-emerald':g.sat>=40?'bar-amber':'bar-red'}" style="width:${g.sat}%"></div></div></div>
+       <div style="display:flex; flex-direction:column; gap:7px;">
+         <button type="button" class="briefing-choice-card" data-grp-choice="concede">
+           <span class="briefing-choice-kind">CONCEDE · GRANT DEMANDS</span>
+           <span class="briefing-choice-text">Fund targeted relief and sign concessions with their leaders.</span>
+           <span class="briefing-choice-fx">Group +18% · Approval +2% · Cost -${state.currency}1.0B</span>
+         </button>
+         <button type="button" class="briefing-choice-card" data-grp-choice="negotiate">
+           <span class="briefing-choice-kind">NEGOTIATE · TALK &amp; MEDIATE</span>
+           <span class="briefing-choice-text">Host a televised roundtable to ease pressure without full spending.</span>
+           <span class="briefing-choice-fx">Group +9% · Loyalty +2 · Cost -${state.currency}0.2B</span>
+         </button>
+         <button type="button" class="briefing-choice-card" data-grp-choice="crackdown">
+           <span class="briefing-choice-kind">CRACKDOWN · RESTRICT PROTESTS</span>
+           <span class="briefing-choice-text">Deploy security forces to disperse marches and enforce order.</span>
+           <span class="briefing-choice-fx neg">Group -16% · Rights -10% · Tension +8 · Approval -3%</span>
+         </button>
+       </div>
+       <div class="card-inset mt-2">
+         <div class="briefing-choice-kind mb-1">CUSTOM · ISSUE DIRECT ORDER</div>
+         <div class="row" style="gap:6px;">
+           <input id="grpCustomInput" type="text" class="input" placeholder="Write your own response to ${esc(g.name)}…" />
+           <button type="button" class="btn btn-gold btn-sm" id="btnGrpCustom">Send</button>
+         </div>
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Close</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-grp-choice]').forEach(btn => {
+          btn.onclick = () => {
+            const c = btn.dataset.grpChoice;
+            if (c === 'concede') {
+              g.sat = clamp(g.sat + 18, 5, 100);
+              applyFx({ treasury: -1.0, approval: 2, loyalty: 2 }, `Conceded to ${g.name}`);
+            } else if (c === 'negotiate') {
+              g.sat = clamp(g.sat + 9, 5, 100);
+              applyFx({ treasury: -0.2, loyalty: 2 }, `Negotiated with ${g.name}`);
+            } else {
+              g.sat = clamp(g.sat - 16, 5, 100);
+              const rg = state.groups.find(x => x.id === 'rights');
+              if (rg && rg.id !== g.id) rg.sat = clamp(rg.sat - 10, 5, 100);
+              applyFx({ approval: -3, tension: 8, sleaze: 1 }, `Crackdown on ${g.name}`);
+            }
+            state.headlines.unshift(`PROTEST & POLICY: Leadership acted on ${g.name} (${g.sat}% satisfaction).`);
+            saveState(); dlg.close(); render(); showToast(`${g.name}: ${g.sat}%`);
+          };
+        });
+        document.getElementById('btnGrpCustom').onclick = () => {
+          const txt = document.getElementById('grpCustomInput').value.trim();
+          if (!txt) return;
+          dlg.close();
+          currentView = 'chat';
+          render();
+          executeDirective(`Regarding ${g.name}: ${txt}`);
         };
       }
     );
@@ -5432,6 +5766,46 @@
     // World Bilateral Trade / Visas / Energy / Sanctions
     const btnTrade = document.getElementById('btnOpenTradeDeal');
     if (btnTrade) btnTrade.onclick = () => openTradeDealModal('');
+    const btnIR = document.getElementById('btnOpenIntlRel');
+    if (btnIR) btnIR.onclick = () => openIntlRelationsModal('');
+    const btnFl = document.getElementById('btnOpenFlights');
+    if (btnFl) btnFl.onclick = () => openFlightsModal('');
+    document.querySelectorAll('[data-open-group]').forEach(b => {
+      b.onclick = () => openGroupActionModal(b.dataset.openGroup);
+    });
+    document.querySelectorAll('[data-coopt-mp]').forEach(b => {
+      b.onclick = () => {
+        ensureStrategicState();
+        const mp = state.whip.ambitious.find(x => x.id === b.dataset.cooptMp);
+        if (!mp || mp.coopted) return;
+        mp.coopted = true;
+        state.whip.hostile = Math.max(0, state.whip.hostile - 2);
+        state.whip.wavering = Math.max(0, state.whip.wavering - 3);
+        state.traits.authority = Math.min(10, (state.traits.authority || 5) + 1);
+        applyFx({ treasury: -0.4, approval: 1 }, `Co-opted ${mp.name} (${mp.wing})`);
+        state.headlines.unshift(`WESTMINSTER WHIP: ${mp.name} backed leadership after talks — rebellion eases.`);
+        saveState(); render(); showToast(`Co-opted ${mp.name}`);
+      };
+    });
+    document.querySelectorAll('[data-manifesto-adv]').forEach(b => {
+      b.onclick = () => {
+        ensureStrategicState();
+        const m = state.manifestoTrack[Number(b.dataset.manifestoAdv)];
+        if (!m) return;
+        if (m.status === 'Pending') {
+          m.status = 'In Progress';
+          applyFx({ approval: 1 }, `Manifesto Started: ${m.text.slice(0, 42)}`);
+          showToast('Manifesto pledge marked In Progress');
+        } else if (m.status === 'In Progress') {
+          m.status = 'Delivered';
+          state.traits.integrity = Math.min(10, (state.traits.integrity || 6) + 1);
+          applyFx({ approval: 3, poll: 2, treasury: -0.8 }, `Manifesto Delivered: ${m.text.slice(0, 42)}`);
+          state.headlines.unshift(`PROMISE KEPT: Government delivers manifesto pledge — “${m.text.slice(0, 48)}”.`);
+          showToast('Manifesto pledge Delivered! (+3% approval)');
+        }
+        saveState(); render();
+      };
+    });
     const btnVisaW = document.getElementById('btnOpenVisaWorld');
     if (btnVisaW) btnVisaW.onclick = () => openVisaModal('US');
     const btnEnergyW = document.getElementById('btnOpenEnergyWorld');
