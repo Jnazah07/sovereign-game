@@ -775,9 +775,11 @@
 
   /* ========== BOTTOM NAVIGATION ========== */
   .bottom-nav {
-    position: sticky;
-    left: 0;
-    right: 0;
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
     bottom: 0;
     height: var(--nav-h);
     background: rgba(11, 12, 14, 0.98);
@@ -787,10 +789,11 @@
     grid-template-columns: repeat(5, 1fr);
     align-items: center;
     padding: 0 6px;
-    z-index: 30;
+    z-index: 60;
   }
   @media (min-width: 520px) {
-    .sticky-directive, .bottom-nav { position: absolute; }
+    .sticky-directive { position: absolute; }
+    .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; }
   }
   .bnav-btn {
     display: flex;
@@ -1328,6 +1331,20 @@
               <option value="DE">🇩🇪 Germany (Federal Chancellery · €)</option>
               <option value="IN">🇮🇳 India (Lok Kalyan Marg · ₹)</option>
               <option value="BR">🇧🇷 Brazil (Palácio do Planalto · R$)</option>
+              <option value="KR">🇰🇷 South Korea (Yongsan Office, Seoul · ₩)</option>
+              <option value="KP">🇰🇵 North Korea (Ryongsong, Pyongyang · ₩)</option>
+              <option value="ID">🇮🇩 Indonesia (Merdeka Palace, Jakarta · Rp)</option>
+              <option value="MY">🇲🇾 Malaysia (Perdana Putra, Putrajaya · RM)</option>
+              <option value="SG">🇸🇬 Singapore (The Istana · S$)</option>
+              <option value="CL">🇨🇱 Chile (La Moneda, Santiago · CLP)</option>
+              <option value="VE">🇻🇪 Venezuela (Miraflores, Caracas · Bs)</option>
+              <option value="CO">🇨🇴 Colombia (Casa de Nariño, Bogotá · COP)</option>
+              <option value="KZ">🇰🇿 Kazakhstan (Akorda, Astana · ₸)</option>
+              <option value="BY">🇧🇾 Belarus (Independence Palace, Minsk · Br)</option>
+              <option value="UZ">🇺🇿 Uzbekistan (Kuksaroy, Tashkent · so'm)</option>
+              <option value="GE">🇬🇪 Georgia (Government Admin, Tbilisi · ₾)</option>
+              <option value="AZ">🇦🇿 Azerbaijan (Presidential Palace, Baku · ₼)</option>
+              <option value="AM">🇦🇲 Armenia (Republic Square, Yerevan · ֏)</option>
               <option value="CUSTOM">🌐 Custom Nation...</option>
             </select>
           </div>
@@ -1567,10 +1584,6 @@
     <!-- ================= TOP PILL TABS ================= -->
     <div class="top-tabs-wrap">
       <nav class="top-tabs" role="tablist" aria-label="Primary sections">
-        <button type="button" class="top-tab" role="tab" data-view="home" aria-selected="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-          Home
-        </button>
         <button type="button" class="top-tab" role="tab" data-view="chat" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           Chat <span class="unread-dot" id="chatBadge">4</span>
@@ -1862,6 +1875,90 @@
       constitution: 'Constitution of Brazil (1988 · Citizen Charter)', system: 'Federal Presidential Republic', legalSystem: 'Civil Law', vetoRule: 'Bicameral Majority (50%+1)', passThreshold: 0.50,
       rules: ['Coalition presidentialism requires broad alliances across 20+ congressional parties.', 'Strong Supreme Federal Court (STF) oversees constitutional and environmental mandates.', 'Agribusiness, energy transition, and Amazon climate diplomacy shape global clout.'],
       keyLaw: { name: 'Amazon Bio-Economy & Green Bond Act', desc: '+0.4% growth · +6 allied rel', cost: -1.3, fx: { growth: 0.4, leaderRel: 6, approval: 2 } }
+    },
+    KR: {
+      name: 'South Korea', flag: '🇰🇷', hq: 'Yongsan Office, Seoul', party: 'Civic Coalition', currency: '₩', seatsTotal: 300, loyalSeats: 162, leaderTitle: 'PRESIDENT', opposition: 'National Assembly Opposition', capital: 'Seoul', allies: ['US', 'JP', 'UN', 'G20'],
+      constitution: 'Constitution of the Republic of Korea (1987)', system: 'Presidential Republic', legalSystem: 'Civil Law', vetoRule: 'National Assembly Majority (151/300)', passThreshold: 0.50,
+      rules: ['Single five-year presidential term with strict Constitutional Court impeachment review.', 'Semiconductor supply chains and chaebol governance drive export resilience.', 'Armistice deterrence across the DMZ defines defense and alliance policy.'],
+      keyLaw: { name: 'K-Chips & AI Sovereign Cluster Act', desc: '+0.6% growth · +2% approval', cost: -1.6, fx: { growth: 0.6, approval: 2 } }
+    },
+    KP: {
+      name: 'North Korea', flag: '🇰🇵', hq: 'Ryongsong Residence, Pyongyang', party: 'Workers Party', currency: '₩', seatsTotal: 687, loyalSeats: 680, leaderTitle: 'SUPREME LEADER', opposition: 'Party Faction Critics', capital: 'Pyongyang', allies: ['CN', 'RU'],
+      constitution: 'Socialist Constitution of the DPRK (2019)', system: 'One-Party Command State', legalSystem: 'Socialist Law', vetoRule: 'Executive & Presidium Decree (50%+1)', passThreshold: 0.50,
+      rules: ['Centralized military-first governance under State Affairs Commission.', 'Heavy international sanctions elevate smuggling corridors and bilateral trade.', 'Nuclear deterrence and missile readiness dominate security calculations.'],
+      keyLaw: { name: 'Strategic Self-Reliance & Border Trade Decree', desc: '+0.4% growth · +4 tension', cost: -1.1, fx: { growth: 0.4, tension: 4, approval: 1 } }
+    },
+    ID: {
+      name: 'Indonesia', flag: '🇮🇩', hq: 'Merdeka Palace, Jakarta', party: 'Archipelago Coalition', currency: 'Rp', seatsTotal: 580, loyalSeats: 340, leaderTitle: 'PRESIDENT', opposition: 'DPR Opposition', capital: 'Jakarta', allies: ['ASEAN', 'G20', 'OIC', 'UN'],
+      constitution: 'Constitution of Indonesia (1945 · Amended)', system: 'Presidential Republic', legalSystem: 'Civil & Adat Law', vetoRule: 'DPR Majority (50%+1)', passThreshold: 0.50,
+      rules: ['Pancasila state philosophy anchors unity across 17,000 islands.', 'Critical nickel & EV battery downstreaming drives strategic leverage.', 'Free and active foreign policy balances ASEAN, US, and China ties.'],
+      keyLaw: { name: 'Nickel Downstreaming & Maritime Hub Act', desc: '+0.5% growth · +2% approval', cost: -1.5, fx: { growth: 0.5, approval: 2 } }
+    },
+    MY: {
+      name: 'Malaysia', flag: '🇲🇾', hq: 'Perdana Putra, Putrajaya', party: 'Unity Coalition', currency: 'RM', seatsTotal: 222, loyalSeats: 146, leaderTitle: 'PRIME MINISTER', opposition: 'Parliament Opposition', capital: 'Putrajaya', allies: ['ASEAN', 'OIC', 'UN'],
+      constitution: 'Federal Constitution of Malaysia (1957)', system: 'Federal Constitutional Monarchy', legalSystem: 'Common & Syariah Law', vetoRule: 'Dewan Rakyat Majority (112/222)', passThreshold: 0.50,
+      rules: ['Yang di-Pertuan Agong rotates every five years among state rulers.', 'Semiconductor packaging, palm oil, and Strait of Malacca drive trade.', 'Multi-ethnic coalition politics govern subsidies and fiscal reforms.'],
+      keyLaw: { name: 'Penang Semiconductor & Green Grid Bill', desc: '+0.4% growth · +2% approval', cost: -1.2, fx: { growth: 0.4, approval: 2 } }
+    },
+    SG: {
+      name: 'Singapore', flag: '🇸🇬', hq: 'The Istana, Singapore', party: 'Civic Action Party', currency: 'S$', seatsTotal: 93, loyalSeats: 83, leaderTitle: 'PRIME MINISTER', opposition: 'Parliamentary Opposition', capital: 'Singapore', allies: ['ASEAN', 'UN', 'US', 'UK'],
+      constitution: 'Constitution of Singapore (1965)', system: 'Parliamentary Republic', legalSystem: 'Common Law', vetoRule: 'Parliament Majority (47/93)', passThreshold: 0.50,
+      rules: ['Global financial, port, and aviation hub with strict anti-corruption law.', 'Strong sovereign wealth reserves cushion global shocks.', 'Non-aligned deterrence keeps Malacca Strait shipping open.'],
+      keyLaw: { name: 'Port Automation & AI Reserve Fund Act', desc: '+0.5% growth · -1 sleaze', cost: -1.0, fx: { growth: 0.5, sleaze: -1, approval: 2 } }
+    },
+    CL: {
+      name: 'Chile', flag: '🇨🇱', hq: 'La Moneda, Santiago', party: 'Democratic Pact', currency: 'CLP', seatsTotal: 155, loyalSeats: 84, leaderTitle: 'PRESIDENT', opposition: 'Congress Opposition', capital: 'Santiago', allies: ['UN', 'US', 'EU'],
+      constitution: 'Political Constitution of Chile (1980 · Reformed)', system: 'Presidential Republic', legalSystem: 'Civil Law', vetoRule: 'Congress Majority (50%+1)', passThreshold: 0.50,
+      rules: ['World-leading copper and lithium reserves power export revenues.', 'Independent central bank and strict fiscal rule protect credit ratings.', 'Pension and education reforms dominate domestic coalition talks.'],
+      keyLaw: { name: 'National Lithium & Clean Grid Strategy', desc: '+0.5% growth · +2% approval', cost: -1.2, fx: { growth: 0.5, approval: 2 } }
+    },
+    VE: {
+      name: 'Venezuela', flag: '🇻🇪', hq: 'Miraflores Palace, Caracas', party: 'United Front', currency: 'Bs', seatsTotal: 277, loyalSeats: 182, leaderTitle: 'PRESIDENT', opposition: 'Democratic Platform', capital: 'Caracas', allies: ['RU', 'CN', 'IR'],
+      constitution: 'Constitution of Venezuela (1999)', system: 'Federal Presidential Republic', legalSystem: 'Civil Law', vetoRule: 'National Assembly Majority (50%+1)', passThreshold: 0.50,
+      rules: ['World’s largest proven crude oil reserves shape fiscal survival.', 'Inflation control, sanctions relief, and currency stability are urgent.', 'Civil-military loyalty networks underpin executive authority.'],
+      keyLaw: { name: 'Orinoco Oil Recovery & Stabilization Decree', desc: '+0.6% growth · -0.4% inflation', cost: -1.0, fx: { growth: 0.6, inflation: -0.4 } }
+    },
+    CO: {
+      name: 'Colombia', flag: '🇨🇴', hq: 'Casa de Nariño, Bogotá', party: 'National Pact', currency: 'COP', seatsTotal: 188, loyalSeats: 102, leaderTitle: 'PRESIDENT', opposition: 'Congress Opposition', capital: 'Bogotá', allies: ['US', 'NATO', 'UN'],
+      constitution: 'Constitution of Colombia (1991)', system: 'Presidential Republic', legalSystem: 'Civil Law', vetoRule: 'Bicameral Majority (50%+1)', passThreshold: 0.50,
+      rules: ['Strong Constitutional Court checks executive decrees and tax bills.', 'Energy transition, coffee/agri exports, and rural security dominate.', 'Close security partnership balances regional peace negotiations.'],
+      keyLaw: { name: 'Rural Peace & Clean Energy Investment Act', desc: '+0.3% growth · +2% approval', cost: -1.1, fx: { growth: 0.3, approval: 2 } }
+    },
+    KZ: {
+      name: 'Kazakhstan', flag: '🇰🇿', hq: 'Akorda Palace, Astana', party: 'Amanat Coalition', currency: '₸', seatsTotal: 98, loyalSeats: 69, leaderTitle: 'PRESIDENT', opposition: 'Majilis Opposition', capital: 'Astana', allies: ['RU', 'CN', 'SCO', 'OIC'],
+      constitution: 'Constitution of Kazakhstan (1995 · 2022 Reform)', system: 'Presidential Republic', legalSystem: 'Civil Law (Post-Soviet)', vetoRule: 'Majilis Majority (50%+1)', passThreshold: 0.50,
+      rules: ['Multi-vector diplomacy balances Russia, China, EU, and US investors.', 'Major uranium, oil, and Middle Corridor rail transit hub.', 'Post-2022 reforms limit presidency to a single seven-year term.'],
+      keyLaw: { name: 'Middle Corridor Rail & Uranium Export Act', desc: '+0.5% growth · +4 allied rel', cost: -1.2, fx: { growth: 0.5, leaderRel: 4 } }
+    },
+    BY: {
+      name: 'Belarus', flag: '🇧🇾', hq: 'Independence Palace, Minsk', party: 'State Union Bloc', currency: 'Br', seatsTotal: 110, loyalSeats: 96, leaderTitle: 'PRESIDENT', opposition: 'Civic Opposition', capital: 'Minsk', allies: ['RU', 'CN', 'SCO'],
+      constitution: 'Constitution of Belarus (1994 · 2022)', system: 'Presidential Republic', legalSystem: 'Civil Law (Post-Soviet)', vetoRule: 'House Majority (50%+1)', passThreshold: 0.50,
+      rules: ['Union State ties with Russia anchor energy subsidies and defense.', 'Potash, machinery exports, and border transit drive revenue.', 'Western sanctions heighten reliance on eastern trade corridors.'],
+      keyLaw: { name: 'Industrial Modernization & Union Credit Act', desc: '+0.3% growth · +1% approval', cost: -0.9, fx: { growth: 0.3, approval: 1 } }
+    },
+    UZ: {
+      name: 'Uzbekistan', flag: '🇺🇿', hq: 'Kuksaroy Palace, Tashkent', party: 'Reform Coalition', currency: "so'm", seatsTotal: 150, loyalSeats: 112, leaderTitle: 'PRESIDENT', opposition: 'Chamber Critics', capital: 'Tashkent', allies: ['KZ', 'CN', 'RU', 'SCO', 'OIC'],
+      constitution: 'Constitution of Uzbekistan (2023 Revised)', system: 'Presidential Republic', legalSystem: 'Civil Law (Post-Soviet)', vetoRule: 'Legislative Chamber (50%+1)', passThreshold: 0.50,
+      rules: ['Fast-growing Central Asian market opening to global manufacturing.', 'Gold, cotton-to-textile upgrades, and solar grids drive reform.', 'Water-sharing diplomacy with neighbors is vital for agriculture.'],
+      keyLaw: { name: 'Solar Grid & Textile Export Hub Act', desc: '+0.5% growth · +2% approval', cost: -1.0, fx: { growth: 0.5, approval: 2 } }
+    },
+    GE: {
+      name: 'Georgia', flag: '🇬🇪', hq: 'Government Admin, Tbilisi', party: 'Civic Majority', currency: '₾', seatsTotal: 150, loyalSeats: 89, leaderTitle: 'PRIME MINISTER', opposition: 'Parliament Opposition', capital: 'Tbilisi', allies: ['EU', 'US', 'UA', 'UN'],
+      constitution: 'Constitution of Georgia (1995 · Parliamentary)', system: 'Parliamentary Republic', legalSystem: 'Civil Law', vetoRule: 'Parliament Majority (76/150)', passThreshold: 0.50,
+      rules: ['Proportional parliamentary system at the crossroads of Europe and Asia.', 'Black Sea transit, hydro power, and tourism anchor the economy.', 'Balancing Euro-Atlantic aspirations with regional security tensions.'],
+      keyLaw: { name: 'Anaklia Deep-Sea Port & Transit Act', desc: '+0.4% growth · +4 allied rel', cost: -0.9, fx: { growth: 0.4, leaderRel: 4 } }
+    },
+    AZ: {
+      name: 'Azerbaijan', flag: '🇦🇿', hq: 'Presidential Palace, Baku', party: 'New Horizon Party', currency: '₼', seatsTotal: 125, loyalSeats: 94, leaderTitle: 'PRESIDENT', opposition: 'Milli Majlis Critics', capital: 'Baku', allies: ['TR', 'OIC', 'PK', 'UN'],
+      constitution: 'Constitution of Azerbaijan (1995)', system: 'Presidential Republic', legalSystem: 'Civil Law (Post-Soviet)', vetoRule: 'Milli Majlis Majority (63/125)', passThreshold: 0.50,
+      rules: ['Caspian oil and gas pipelines supply Europe and Turkey directly.', 'Strong strategic partnership with Turkey anchors regional defense.', 'Middle Corridor freight linking China to Europe boosts growth.'],
+      keyLaw: { name: 'Southern Gas Corridor & Green Cable Act', desc: '+0.5% growth · +5 allied rel', cost: -1.1, fx: { growth: 0.5, leaderRel: 5 } }
+    },
+    AM: {
+      name: 'Armenia', flag: '🇦🇲', hq: 'Republic Square, Yerevan', party: 'Civil Accord', currency: '֏', seatsTotal: 107, loyalSeats: 71, leaderTitle: 'PRIME MINISTER', opposition: 'Parliament Opposition', capital: 'Yerevan', allies: ['FR', 'EU', 'UN', 'US'],
+      constitution: 'Constitution of Armenia (1995 · 2015 Reform)', system: 'Parliamentary Republic', legalSystem: 'Civil Law', vetoRule: 'National Assembly Majority (54/107)', passThreshold: 0.50,
+      rules: ['Parliamentary governance with growing tech and IT service exports.', 'Regional peace treaties and diversified defense ties are top priorities.', 'Energy diversification and diaspora investment bolster reserves.'],
+      keyLaw: { name: 'Yerevan Tech & Crossroads Peace Act', desc: '+0.4% growth · -4 tension', cost: -0.8, fx: { growth: 0.4, tension: -4, approval: 2 } }
     }
   };
 
@@ -2124,9 +2221,9 @@
         { id: 'w5', name: 'Next-Gen Nuclear Deterrent', mode: 'Solo', progress: 12, status: 'Concept', cost: 18.0, turns: 10 }
       ],
       covertOps: [
-        { id: 'co1', name: 'Baltic Disinformation', target: 'Eastern Rival', risk: 18, progress: 64, status: 'Active', yield: 'Medium' },
-        { id: 'co2', name: 'Supply Route Sabotage', target: 'Dover Strait & North Sea', risk: 24, progress: 42, status: 'Active', turns: 3, yield: 'High' },
-        { id: 'co3', name: 'Deep-Cover Asset', target: 'Foreign Command', risk: 8, progress: 100, status: 'Dormant', yield: 'High' }
+        { id: 'co1', name: 'Regional Disinformation', targetCountry: countryKey === 'RU' ? 'US' : 'RU', target: countryKey === 'RU' ? 'United States' : 'Russia', risk: 18, progress: 64, status: 'Active', yield: 'Medium' },
+        { id: 'co2', name: 'Supply Route Sabotage', targetCountry: countryKey === 'IR' ? 'SA' : 'IR', target: countryKey === 'IR' ? 'Saudi Arabia' : 'Iran', risk: 24, progress: 42, status: 'Active', turns: 3, yield: 'High' },
+        { id: 'co3', name: 'Deep-Cover Asset', targetCountry: countryKey === 'CN' ? 'JP' : 'CN', target: countryKey === 'CN' ? 'Japan' : 'China', risk: 8, progress: 100, status: 'Dormant', yield: 'High' }
       ],
       governance: countryKey === 'CUSTOM' ? {
         constitution: 'Custom Founding Charter',
@@ -3500,8 +3597,31 @@
         }).join('') || '<div class="text-xs text-dim">No files in this category.</div>'}
       </div>`;
 
+    const isOpp = /opposition/i.test(state.role || '');
+    const oppPanelHtml = isOpp ? `
+      <div class="card card-red" id="oppositionCommandCard">
+        <div class="card-label">
+          <span>⚖ Opposition Leader Command · ${esc(state.countryName)}</span>
+          <span class="badge badge-gold">Shadow Gov</span>
+        </div>
+        <div class="text-xs text-dim mb-2">As <strong>Leader of Opposition</strong> (${esc(state.party)}), challenge the ruling government under <em>${esc(state.governance?.constitution || 'national law')}</em>.</div>
+        <div class="two-grid mb-2" style="gap:6px;">
+          <button type="button" class="btn btn-sm" data-opp-cmd="coalition">🤝 Build Coalition</button>
+          <button type="button" class="btn btn-sm btn-gold" data-opp-cmd="vonc">⚖ No-Confidence Vote</button>
+          <button type="button" class="btn btn-sm" data-opp-cmd="strike">📢 General Strike</button>
+          <button type="button" class="btn btn-sm" data-opp-cmd="leak">🗞 Leak Scandal</button>
+          <button type="button" class="btn btn-sm btn-red" data-opp-cmd="assassinate">🎯 Plot Assassination</button>
+          <button type="button" class="btn btn-sm btn-red" data-opp-cmd="coup">🪖 Military Coup</button>
+        </div>
+        <div class="row" style="gap:6px;">
+          <input id="oppDirectiveInput" type="text" class="input" placeholder="Opposition directive (e.g. boycott budget, rally capital)…" />
+          <button type="button" class="btn btn-gold btn-sm" id="btnOppDirectiveSend">Send</button>
+        </div>
+      </div>` : '';
+
     return `
       ${bsHtml}
+      ${oppPanelHtml}
       ${thisWeekCard}
 
       <div class="card">
@@ -4187,6 +4307,35 @@
       </div>
 
       <div class="card">
+        <div class="card-label"><span>International Organizations (11)</span><span class="gold-text">Tap to Manage</span></div>
+        <div class="two-grid" style="gap:6px;">
+          ${[
+            { id: 'UN', name: 'United Nations (UN)', icon: '🇺🇳', desc: 'Peacekeeping, veto & resolutions' },
+            { id: 'WHO', name: 'WHO', icon: '🏥', desc: 'Global health & pandemic aid' },
+            { id: 'BRICS', name: 'BRICS+', icon: '🌐', desc: 'Emerging-market trade & bank' },
+            { id: 'NATO', name: 'NATO', icon: '🛡', desc: 'Collective defense Article 5' },
+            { id: 'EU', name: 'European Union (EU)', icon: '🇪🇺', desc: 'Single market & customs union' },
+            { id: 'OIC', name: 'OIC', icon: '☪', desc: 'Islamic cooperation & relief' },
+            { id: 'ASEAN', name: 'ASEAN', icon: '🌏', desc: 'Southeast Asia trade bloc' },
+            { id: 'SCO', name: 'SCO', icon: '⭐', desc: 'Eurasian security & rail' },
+            { id: 'G20', name: 'G20', icon: '📈', desc: 'Major economies fiscal forum' },
+            { id: 'IMF', name: 'IMF', icon: '🏦', desc: 'Sovereign bailout & FX lines' },
+            { id: 'AU', name: 'African Union (AU)', icon: '🌍', desc: 'Continental peace & trade' }
+          ].map(o => {
+            const isMem = (state.alliances || []).some(a => String(a).toUpperCase().includes(o.id)) || (COUNTRIES[state.countryKey]?.allies || []).includes(o.id);
+            return `
+              <button type="button" class="card-inset" data-org-id="${o.id}" style="text-align:left; cursor:pointer; padding:7px 8px;">
+                <div class="row-between" style="gap:4px;">
+                  <strong style="font-size:11.5px;">${o.icon} ${esc(o.id)}</strong>
+                  <span class="badge ${isMem?'badge-emerald':'chip'}" style="font-size:9px; padding:1px 5px;">${isMem?'Member':'Observer'}</span>
+                </div>
+                <div class="text-xs text-dim" style="font-size:10px;">${esc(o.desc)}</div>
+              </button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="card">
         <div class="card-label"><span>World Leaders</span></div>
         ${state.leaders.map(l => {
           const barCls = l.rel >= 70 ? 'bar-emerald' : l.rel >= 40 ? 'bar-amber' : 'bar-red';
@@ -4230,6 +4379,7 @@
         ${state.covertOps.map(op => {
           const isDorm = op.status === 'Dormant';
           const barCls = isDorm ? 'bar-cyan' : op.risk > 20 ? 'bar-striped' : 'bar-red';
+          const tgtLabel = op.targetCountry ? `${COUNTRIES[op.targetCountry]?.flag || '🌍'} ${COUNTRIES[op.targetCountry]?.name || op.targetCountry}` : esc(op.target || 'Unassigned');
           return `
             <div class="card-inset mb-2">
               <div class="row-between">
@@ -4238,8 +4388,11 @@
                   ${isDorm ? `READY · Risk ${op.risk}%` : `RISK: ${op.risk}%`}
                 </span>
               </div>
-              <div class="text-xs text-dim mt-2">${esc(op.target)} · Status: ${esc(op.status)} · Yield: ${esc(op.yield)}</div>
-              <div class="bar-track"><div class="bar-fill ${barCls}" style="width:${isDorm?60:op.progress}%"></div></div>
+              <div class="row wrap mt-1" style="gap:6px; align-items:center;">
+                <span class="badge badge-gold" style="font-size:9.5px;">🎯 Target: ${tgtLabel}</span>
+                <span class="text-xs text-dim">Status: ${esc(op.status)} · Yield: ${esc(op.yield)}</span>
+              </div>
+              <div class="bar-track mt-1"><div class="bar-fill ${barCls}" style="width:${isDorm?60:op.progress}%"></div></div>
               <div class="row wrap mt-2">
                 ${isDorm ? `<button type="button" class="btn btn-cyan btn-sm" data-co-act="activate" data-co-id="${op.id}">Activate Asset</button>` : `<button type="button" class="btn btn-gold btn-sm" data-co-act="fund" data-co-id="${op.id}">Fund Op</button>`}
                 <button type="button" class="btn btn-sm" data-co-act="abort" data-co-id="${op.id}">Stand Down</button>
@@ -4258,6 +4411,7 @@
         <div class="row wrap mt-2" style="gap:6px;">
           <button type="button" class="btn btn-sm btn-gold" id="btnBuildMilBase">🏗 Build Installation / Base</button>
           <button type="button" class="btn btn-sm btn-red" id="btnDeployForces">🪖 Deploy Forces</button>
+          <button type="button" class="btn btn-sm" id="btnMilitaryDirective">⚡ Military Directive</button>
         </div>
         ${(ensureStrategicState(), (state.bases.length || state.deployments.length)) ? `
           <div class="row wrap mt-2" style="gap:5px;">
@@ -4425,13 +4579,17 @@
     document.getElementById('btnImportSnapshotDlg').onclick = () => { dlg.close(); openImportDialog(); };
   }
 
-  // Geographic coordinates (approx lon/lat) for all 29 playable nations on the real SVG World Map
+  // Geographic coordinates (approx lon/lat) for all 43 playable nations on the real SVG World Map
   const WORLD_COORDS = {
     UK: [-2, 54], US: [-98, 39], CA: [-106, 56], PA: [-80, 9], AR: [-64, -34], BR: [-51, -14],
-    FR: [2, 46], DE: [10, 51], IT: [12, 43], GR: [22, 39], TR: [35, 39], UA: [31, 49],
-    RU: [90, 62], USSR_EX: [66, 50], EG: [30, 26], MA: [-7, 32], NG: [8, 9], ZA: [24, -29],
+    CL: [-71, -33], VE: [-67, 8], CO: [-74, 4],
+    FR: [2, 46], DE: [10, 51], IT: [12, 43], GR: [22, 39], TR: [35, 39], UA: [31, 49], BY: [28, 53],
+    GE: [44, 42], AZ: [49, 40], AM: [45, 40],
+    RU: [90, 62], USSR_EX: [66, 50], KZ: [68, 48], UZ: [64, 41],
+    EG: [30, 26], MA: [-7, 32], NG: [8, 9], ZA: [24, -29],
     SA: [45, 24], IL: [35, 31], PS: [35.3, 32], IR: [53, 32], AF: [67, 34], PK: [69, 30],
-    IN: [78, 22], CN: [104, 35], JP: [138, 36], AU: [134, -25], NZ: [173, -41]
+    IN: [78, 22], CN: [104, 35], KR: [127.5, 37], KP: [126.5, 40], JP: [138, 36],
+    ID: [113, -2], MY: [102, 4], SG: [103.8, 1.3], AU: [134, -25], NZ: [173, -41]
   };
 
   function lonLatToSvg(lon, lat) {
@@ -5023,6 +5181,103 @@
           currentView = 'chat';
           render();
           executeDirective(`Draft and evaluate the directive law "${name}": ${desc}`);
+        };
+      }
+    );
+  }
+
+  const INTL_ORGS = {
+    UN: { name: 'United Nations (UN)', icon: '🇺🇳', desc: 'Global diplomacy, Security Council resolutions, peacekeeping.' },
+    WHO: { name: 'World Health Organization (WHO)', icon: '🏥', desc: 'Pandemic response, vaccine supply, medical relief funding.' },
+    BRICS: { name: 'BRICS+ Economic Bloc', icon: '🌐', desc: 'Emerging-market trade, development bank credit, local currency settlement.' },
+    NATO: { name: 'NATO Alliance', icon: '🛡', desc: 'Collective defense (Article 5), joint drills, intelligence sharing.' },
+    EU: { name: 'European Union (EU)', icon: '🇪🇺', desc: 'Single market access, customs alignment, cohesion grants.' },
+    OIC: { name: 'Organisation of Islamic Cooperation (OIC)', icon: '☪', desc: 'Diplomatic solidarity, Islamic finance, humanitarian relief.' },
+    ASEAN: { name: 'ASEAN', icon: '🌏', desc: 'Southeast Asian trade corridor, maritime stability, tariff reduction.' },
+    SCO: { name: 'Shanghai Cooperation Org (SCO)', icon: '⭐', desc: 'Eurasian border security, rail transit, energy coordination.' },
+    G20: { name: 'G20 Summit Forum', icon: '📈', desc: 'Global macro policy, debt relief, climate finance.' },
+    IMF: { name: 'International Monetary Fund (IMF)', icon: '🏦', desc: 'Emergency reserve bailouts, FX stabilization, fiscal monitoring.' },
+    AU: { name: 'African Union (AU)', icon: '🌍', desc: 'Continental free trade, peacekeeping, infrastructure backing.' }
+  };
+
+  function openOrgModal(orgId) {
+    ensureStrategicState();
+    const o = INTL_ORGS[orgId];
+    if (!o) return;
+    const isMem = (state.alliances || []).some(a => String(a).toUpperCase().includes(orgId)) || (COUNTRIES[state.countryKey]?.allies || []).includes(orgId);
+    openActionDialog(
+      `${o.icon} ${o.name}`,
+      `<div class="card-inset mb-2">
+         <div class="row-between"><strong class="text-xs">Status</strong><span class="badge ${isMem?'badge-emerald':'badge-gold'}">${isMem?'Full Member':'Observer / Non-Member'}</span></div>
+         <div class="text-xs text-dim mt-1">${esc(o.desc)}</div>
+       </div>
+       <div style="display:flex; flex-direction:column; gap:7px;">
+         ${isMem
+           ? `<button type="button" class="briefing-choice-card" data-org-act="summit"><strong>Call Emergency ${orgId} Summit</strong><div class="text-xs text-dim">+6 allied relations · -3 tension</div></button>
+              <button type="button" class="briefing-choice-card" data-org-act="aid"><strong>Request ${orgId} Relief / Credit Line</strong><div class="text-xs" style="color:#34d399;">+${state.currency}2.5B reserves · slight oversight</div></button>
+              <button type="button" class="briefing-choice-card" data-org-act="veto"><strong>Issue Formal Protest / Veto</strong><div class="text-xs" style="color:#fca5a5;">+2% domestic approval · +6 tension</div></button>
+              <button type="button" class="briefing-choice-card" data-org-act="leave"><strong>Withdraw from ${orgId}</strong><div class="text-xs" style="color:#fca5a5;">Major diplomatic shock (-8 rel)</div></button>`
+           : `<button type="button" class="briefing-choice-card" data-org-act="join"><strong>Apply to Join ${orgId}</strong><div class="text-xs" style="color:#34d399;">+8 allied relations · +0.2% growth</div></button>
+              <button type="button" class="briefing-choice-card" data-org-act="aid"><strong>Request ${orgId} Observer Aid</strong><div class="text-xs text-dim">+${state.currency}1.0B humanitarian / technical support</div></button>`}
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Close</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-org-act]').forEach(btn => {
+          btn.onclick = () => {
+            const act = btn.dataset.orgAct;
+            if (act === 'join') {
+              if (!(state.alliances || []).includes(orgId)) state.alliances.push(orgId);
+              applyFx({ leaderRel: 8, growth: 0.2, approval: 1 }, `Joined ${orgId}`);
+              state.headlines.unshift(`DIPLOMACY: ${state.countryName} formally joins ${o.name}!`);
+              showToast(`Joined ${orgId}!`);
+            } else if (act === 'leave') {
+              state.alliances = (state.alliances || []).filter(a => !String(a).toUpperCase().includes(orgId));
+              applyFx({ leaderRel: -8, tension: 5, approval: -1 }, `Withdrew from ${orgId}`);
+              showToast(`Withdrew from ${orgId}`);
+            } else if (act === 'summit') {
+              applyFx({ leaderRel: 6, tension: -3, approval: 1 }, `Called ${orgId} Emergency Summit`);
+              showToast(`${orgId} summit convened`);
+            } else if (act === 'aid') {
+              const amt = isMem ? 2.5 : 1.0;
+              applyFx({ treasury: amt, growth: 0.1 }, `${orgId} Aid / Credit: +${state.currency}${amt}B`);
+              showToast(`Received +${state.currency}${amt}B from ${orgId}`);
+            } else if (act === 'veto') {
+              applyFx({ approval: 2, tension: 6, leaderRel: -3 }, `Issued ${orgId} Protest / Veto`);
+              showToast(`Veto registered at ${orgId}`);
+            }
+            dlg.close(); saveState(); render();
+          };
+        });
+      }
+    );
+  }
+
+  function openMilitaryDirectiveModal() {
+    ensureStrategicState();
+    openActionDialog(
+      '⚡ Military & Strikes Directive',
+      `<div class="text-xs text-dim mb-2">Issue any tactical or strategic military order — target a country, pick a preset, or type your own directive for the Local AI Game Master.</div>
+       <div class="field"><label for="milDirCountry">Target Country / Theater</label><select id="milDirCountry" class="select">${countryOptionsHtml('')}</select></div>
+       <div class="field"><label for="milDirText">Custom Military Directive</label><textarea id="milDirText" class="textarea" style="min-height:68px;" placeholder="e.g. Establish no-fly zone over northern border, deploy naval task group, launch cyber-jamming barrage…"></textarea></div>
+       <div class="row wrap" style="gap:5px;">
+         <button type="button" class="btn btn-sm" data-mil-pre="Establish defensive no-fly zone along the border">No-Fly Zone</button>
+         <button type="button" class="btn btn-sm" data-mil-pre="Deploy joint air-and-sea patrol to protect shipping lanes">Sea Patrol</button>
+         <button type="button" class="btn btn-sm" data-mil-pre="Put strategic missile forces on high readiness alert">High Alert</button>
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnSendMilDir">Execute Directive</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-mil-pre]').forEach(p => {
+          p.onclick = () => { document.getElementById('milDirText').value = p.dataset.milPre; };
+        });
+        document.getElementById('btnSendMilDir').onclick = () => {
+          const ck = document.getElementById('milDirCountry').value;
+          const cname = COUNTRIES[ck]?.name || ck || 'Target Theater';
+          const txt = document.getElementById('milDirText').value.trim();
+          if (!txt) { showToast('Enter a military directive first'); return; }
+          dlg.close();
+          currentView = 'chat';
+          render();
+          executeDirective(`MILITARY DIRECTIVE targeting ${cname}: ${txt}`);
         };
       }
     );
@@ -6536,6 +6791,42 @@
     if (btnBase) btnBase.onclick = openMilitaryBaseModal;
     const btnDep = document.getElementById('btnDeployForces');
     if (btnDep) btnDep.onclick = openMilitaryDeployModal;
+    const btnMilDir = document.getElementById('btnMilitaryDirective');
+    if (btnMilDir) btnMilDir.onclick = openMilitaryDirectiveModal;
+    document.querySelectorAll('[data-org-id]').forEach(b => {
+      b.onclick = () => openOrgModal(b.dataset.orgId);
+    });
+    document.querySelectorAll('[data-opp-cmd]').forEach(b => {
+      b.onclick = () => {
+        const cmd = b.dataset.oppCmd;
+        if (cmd === 'vonc') { openNoConfidenceModal(); return; }
+        if (cmd === 'assassinate') { openCovertOpModal(state.countryKey); return; }
+        if (cmd === 'coup') { openCoupCrisisModal('Opposition Military Network'); return; }
+        if (cmd === 'coalition') {
+          applyFx({ poll: 3, loyalty: 2, approval: 1 }, 'Opposition Coalition Built');
+          state.headlines.unshift(`OPPOSITION: ${state.leaderName || state.party} unites rival parties into a joint shadow bloc.`);
+          showToast('Coalition strengthened (+3% poll)');
+        } else if (cmd === 'strike') {
+          applyFx({ growth: -0.3, tension: 6, poll: 2 }, 'Opposition General Strike Called');
+          state.headlines.unshift(`STRIKES: Nationwide protest called by Opposition Leader ${state.leaderName || state.party}!`);
+          showToast('General strike launched (+2% poll)');
+        } else if (cmd === 'leak') {
+          applyFx({ sleaze: 3, poll: 2, tension: 4 }, 'Opposition Leaked Government Scandal');
+          state.headlines.unshift(`LEAK: Opposition dossier exposes cabinet spending scandal.`);
+          showToast('Scandal leaked (+3 sleaze on gov)');
+        }
+        saveState(); render();
+      };
+    });
+    const btnOppDir = document.getElementById('btnOppDirectiveSend');
+    if (btnOppDir) btnOppDir.onclick = () => {
+      const inp = document.getElementById('oppDirectiveInput');
+      const txt = inp ? inp.value.trim() : '';
+      if (!txt) return;
+      currentView = 'chat';
+      render();
+      executeDirective(`OPPOSITION LEADER DIRECTIVE (${state.countryName}, ${state.party}): ${txt}`);
+    };
 
     // R&D New Research button
     const btnNewRnd = document.getElementById('btnNewRnd');
