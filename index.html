@@ -2717,6 +2717,18 @@
         ]
       });
     }
+    if (s.tension >= 50 || s.defcon <= 3 || angryGrp) {
+      pool.push({
+        severity: 'CRITICAL', source: 'Counter-Terrorism Command', targetCountry: state.countryKey,
+        title: `Terrorist Cell Warning / Attack Risk (${state.countryName})`,
+        summary: `Inside-country intelligence intercepted chatter of an imminent militant attack targeting transit hubs in ${state.countryName} linked to foreign handlers in ${randName}.`,
+        choices: [
+          { key: 'A', label: 'Launch Domestic Counter-Terror Raid', meta: '-0.9B · dismantles cell · +3% approval', fx: { treasury: -0.9, approval: 3, tension: -4 } },
+          { key: 'B', label: 'Citywide Lockdown & Curfew', meta: '+1% safety · -2% approval · +4 tension', fx: { approval: -2, tension: 4 }, neg: true },
+          { key: 'C', label: 'Share Intel & Pressure ' + randName, meta: '+5 allied rel · +2% poll', fx: { leaderRel: 5, poll: 2, tension: 2 } }
+        ]
+      });
+    }
     // Always-available dynamic baseline reports
     pool.push(
       {
@@ -2901,12 +2913,24 @@
       state.inTray.unshift({ id: 'nc_' + Date.now(), tag: 'URGENT', cat: 'Cabinet', title: `No-Confidence Motion Filed (${state.whip.hostile}/${state.whip.ncThreshold})`, meta: `Open Vote of No Confidence in Cabinet`, age: 'new', ageWeeks: 0 });
     }
 
-    // Spawn 1 fresh THIS WEEK interactive briefing (higher assassination plot risk when unstable)
+    // Spawn 1 fresh THIS WEEK interactive briefing (higher assassination/terror risk when unstable)
     const highRisk = s.sleaze >= 8 || s.tension >= 60 || !!lowCab;
-    const assasPlotChance = highRisk ? 0.24 : 0.08;
+    const terrorRisk = s.tension >= 55 || s.defcon <= 2 ? 0.22 : 0.06;
+    const assasPlotChance = highRisk ? 0.22 : 0.08;
     let evTemplate;
     if (Math.random() < assasPlotChance) {
       evTemplate = WEEKLY_EVENTS.find(e => e.isAssassination);
+    } else if (Math.random() < terrorRisk) {
+      evTemplate = {
+        tag: 'URGENT', cat: 'Urgent', sender: 'Counter-Terrorism Command', replyRequired: true,
+        title: `Terrorist Attack Strikes ${state.countryName}`,
+        body: `Militants hit a major transit hub inside ${state.countryName}. Casualties are confirmed, markets are shaken, and the public demands an immediate response.`,
+        choices: [
+          { kind: 'ACTION · SECURITY RAID', label: 'Launch nationwide counter-terror sweep and freeze militant assets.', fxText: 'Approval +2 · Tension -3 · -1.2B', fx: { approval: 2, tension: -3, treasury: -1.2 } },
+          { kind: 'ACTION · RETALIATE ABROAD', label: 'Authorize retaliatory strike & border closures.', fxText: 'Approval +3 · DEFCON -1 · Tension +14', fx: { approval: 3, defcon: -1, tension: 14 }, neg: true },
+          { kind: 'ACTION · UNITY & AID', label: 'Address the nation, fund victim relief, and convene allies.', fxText: 'Approval +2 · Poll +2 · -0.8B', fx: { approval: 2, poll: 2, treasury: -0.8 } }
+        ]
+      };
     } else {
       const normalPool = WEEKLY_EVENTS.filter(e => !e.isAssassination);
       evTemplate = normalPool[(state.turn + Math.floor(Math.random() * normalPool.length)) % normalPool.length];
@@ -5106,26 +5130,30 @@
     { id: 'regime', name: 'Regime Change / Coup Funding', codename: 'Operation Velvet Shift', cost: -2.5, risk: 38, turns: 4, yield: 'High', effect: 'Installs friendly faction · +12 leverage', whatHappens: 'If exposed: civil unrest, +20 tension, allies may condemn.', info: 'Funds rival generals, opposition networks, and media assets.' },
     { id: 'cyber', name: 'Cyber Grid Sabotage', codename: 'Operation Glass Lantern', cost: -0.9, risk: 22, turns: 2, yield: 'High', effect: 'Disables telecom & power nodes', whatHappens: 'Medium chance of counter-cyberattack on your grid.', info: 'Deploys stealth malware inside target infrastructure.' },
     { id: 'disinfo', name: 'Election & Media Meddling', codename: 'Operation Echo Chamber', cost: -0.7, risk: 18, turns: 3, yield: 'Medium', effect: 'Weakens rival approval & stability', whatHappens: 'If traced: diplomatic expulsions and press scandal.', info: 'Coordinated bot farms and leaked opposition dossiers.' },
-    { id: 'espionage', name: 'Tech & Military Espionage', codename: 'Operation Silver Key', cost: -0.8, risk: 15, turns: 2, yield: 'High', effect: 'Steals R&D blueprints (+25% progress)', whatHappens: 'Low exposure risk; asset arrest if compromised.', info: 'Recruits inside informants inside target defence labs.' }
+    { id: 'espionage', name: 'Tech & Military Espionage', codename: 'Operation Silver Key', cost: -0.8, risk: 15, turns: 2, yield: 'High', effect: 'Steals R&D blueprints (+25% progress)', whatHappens: 'Low exposure risk; asset arrest if compromised.', info: 'Recruits inside informants inside target defence labs.' },
+    { id: 'dom_ct', name: 'Domestic Counter-Terror Sweep', codename: 'Operation Iron Shield', cost: -0.8, risk: 12, turns: 2, yield: 'High', domestic: true, effect: 'Dismantles sleeper cells · Cuts terror risk', whatHappens: 'Slight civil-liberties protest if heavy-handed.', info: 'Inside-country intelligence raid against militant & terror cells.' },
+    { id: 'dom_mole', name: 'Internal Mole & Wiretap Op', codename: 'Operation Quiet Hall', cost: -0.5, risk: 18, turns: 2, yield: 'Medium', domestic: true, effect: 'Uncovers cabinet leaks · -2 sleaze', whatHappens: 'If leaked: press backlash (-2% rights group sat).', info: 'Monitors inside-country cabinet comms, journalists, and back-channels.' },
+    { id: 'dom_psyop', name: 'Domestic Info & Stability Op', codename: 'Operation Clear Voice', cost: -0.6, risk: 14, turns: 2, yield: 'Medium', domestic: true, effect: 'Boosts approval (+3%) · Calms unrest', whatHappens: 'If exposed: opposition labels it propaganda.', info: 'Inside-country narrative campaign to stabilize protests and polls.' }
   ];
 
   function openCovertOpModal(defaultTargetKey = '') {
     let selected = COVERT_PRESETS[0];
+    const homeOpt = `<option value="${esc(state.countryKey)}" ${defaultTargetKey===state.countryKey?'selected':''}>🏠 Inside Country / Domestic (${esc(state.countryName)})</option>`;
     openActionDialog(
-      '🕶 Authorize Covert Operation',
-      `<div class="field"><label for="coCountry">Target Country</label><select id="coCountry" class="select">${countryOptionsHtml(defaultTargetKey || 'IR')}</select></div>
-       <div class="text-xs text-dim mb-2">Choose an operation type (or customize your own codename below):</div>
+      '🕶 Authorize Intelligence / Covert Op',
+      `<div class="field"><label for="coCountry">Target Country (Foreign or Inside Country)</label><select id="coCountry" class="select">${homeOpt}${countryOptionsHtml(defaultTargetKey === state.countryKey ? '' : (defaultTargetKey || 'IR'))}</select></div>
+       <div class="text-xs text-dim mb-2">Choose a foreign or domestic operation (or customize your own codename below):</div>
        <div style="display:flex; flex-direction:column; gap:6px; max-height:200px; overflow-y:auto; margin-bottom:10px;">
          ${COVERT_PRESETS.map((p, i) => `
            <button type="button" class="briefing-choice-card" data-co-preset="${i}" style="${i===0?'border-color:var(--crimson);':''}">
-             <div class="row-between"><strong style="font-size:12.5px;">${esc(p.name)}</strong><span class="badge ${p.risk>=35?'badge-red':'badge-gold'}">Risk ${p.risk}% · ${state.currency}${Math.abs(p.cost)}B</span></div>
+             <div class="row-between"><strong style="font-size:12.5px;">${p.domestic?'🏠 ':''}${esc(p.name)}</strong><span class="badge ${p.risk>=35?'badge-red':p.domestic?'badge-cyan':'badge-gold'}">Risk ${p.risk}% · ${state.currency}${Math.abs(p.cost)}B</span></div>
              <div class="text-xs text-dim">${esc(p.info)}</div>
              <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> ${esc(p.effect)}</div>
              <div class="text-xs" style="color:#fca5a5;"><strong>What could happen:</strong> ${esc(p.whatHappens)}</div>
            </button>`).join('')}
        </div>
        <div class="field"><label for="coName">Operation Codename (customizable)</label><input id="coName" class="input" value="${esc(selected.codename)}" /></div>
-       <div class="field"><label for="coTarget">Specific Target / Custom Directive</label><input id="coTarget" class="input" placeholder="e.g. Leader motorcade, defence ministry, telecom hub" /></div>`,
+       <div class="field"><label for="coTarget">Specific Target / Custom Directive</label><input id="coTarget" class="input" placeholder="e.g. Capital terror cell, cabinet mole, defence ministry" /></div>`,
       `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-red btn-sm" id="btnDoCo">Authorize Op</button>`,
       (dlg) => {
         dlg.querySelectorAll('[data-co-preset]').forEach(btn => {
@@ -5134,17 +5162,21 @@
             dlg.querySelectorAll('[data-co-preset]').forEach(x => x.style.borderColor = '');
             btn.style.borderColor = selected.risk >= 35 ? 'var(--crimson)' : 'var(--gold)';
             document.getElementById('coName').value = selected.codename;
+            if (selected.domestic) document.getElementById('coCountry').value = state.countryKey;
           };
         });
         document.getElementById('btnDoCo').onclick = () => {
           const cKey = document.getElementById('coCountry').value;
-          const cName = COUNTRIES[cKey]?.name || cKey;
+          const isDom = cKey === state.countryKey || !!selected.domestic;
+          const cName = isDom ? `${state.countryName} (Domestic)` : (COUNTRIES[cKey]?.name || cKey);
           const name = document.getElementById('coName').value.trim() || selected.codename;
           const detail = document.getElementById('coTarget').value.trim() || selected.name;
           const fullTarget = `${cName} — ${detail}`;
           state.covertOps.unshift({
             id: 'co_' + Date.now(),
             name: `${name} (${selected.name})`,
+            targetCountry: cKey,
+            domestic: isDom,
             target: fullTarget,
             risk: selected.risk,
             progress: 15,
@@ -5153,13 +5185,15 @@
           });
           const fx = {
             treasury: selected.cost,
-            tension: selected.id === 'assassination' ? 14 : selected.id === 'regime' ? 10 : 5,
+            tension: selected.id === 'assassination' ? 14 : selected.id === 'regime' ? 10 : selected.id === 'dom_ct' ? -4 : 5,
             defcon: selected.id === 'assassination' ? -1 : 0,
-            timer: { name: `${name} → ${cKey}`, category: 'Covert', turns: selected.turns, total: selected.turns, desc: `${selected.name} against ${fullTarget}` }
+            approval: selected.id === 'dom_psyop' ? 3 : 0,
+            sleaze: selected.id === 'dom_mole' ? -2 : 0,
+            timer: { name: `${name} → ${isDom?'HOME':cKey}`, category: isDom ? 'Domestic Intel' : 'Covert', turns: selected.turns, total: selected.turns, desc: `${selected.name} against ${fullTarget}` }
           };
-          applyFx(fx, `Covert Op Authorized: ${selected.name} (${cName})`);
-          state.headlines.unshift(`INTELLIGENCE: Unconfirmed covert activity reported near ${cName}.`);
-          saveState(); dlg.close(); render(); showToast(`${selected.name} launched against ${cName}`);
+          applyFx(fx, `${isDom?'Domestic Intel':'Covert Op'} Authorized: ${selected.name} (${cName})`);
+          state.headlines.unshift(isDom ? `SECURITY: Domestic intelligence sweep “${name}” launched inside ${state.countryName}.` : `INTELLIGENCE: Unconfirmed covert activity reported near ${cName}.`);
+          saveState(); dlg.close(); render(); showToast(`${selected.name} launched (${cName})`);
         };
       }
     );
@@ -5219,6 +5253,27 @@
   /* ==================== EXPANDED STRATEGIC SYSTEMS ==================== */
   function ensureStrategicState() {
     if (!state) return;
+    if (Array.isArray(state.covertOps)) {
+      const ck = state.countryKey || 'PK';
+      state.covertOps.forEach(op => {
+        if (!op.targetCountry) {
+          if (/eastern rival|baltic/i.test(`${op.name} ${op.target}`)) {
+            op.targetCountry = ck === 'RU' ? 'US' : 'RU';
+            op.name = op.name.replace(/Baltic/i, 'Regional');
+            op.target = COUNTRIES[op.targetCountry]?.name || 'Russia';
+          } else if (/dover|north sea|supply route/i.test(`${op.name} ${op.target}`)) {
+            op.targetCountry = ck === 'IR' ? 'SA' : 'IR';
+            op.target = COUNTRIES[op.targetCountry]?.name || 'Iran';
+          } else if (/foreign command|deep-cover/i.test(`${op.name} ${op.target}`)) {
+            op.targetCountry = ck === 'CN' ? 'JP' : 'CN';
+            op.target = COUNTRIES[op.targetCountry]?.name || 'China';
+          } else if (/domestic|inside|home/i.test(`${op.target}`)) {
+            op.targetCountry = ck;
+            op.domestic = true;
+          }
+        }
+      });
+    }
     if (!state.visaPolicy) state.visaPolicy = 'Points-Based Skilled';
     if (!Array.isArray(state.sanctions)) state.sanctions = [];
     if (!Array.isArray(state.tradeDeals)) state.tradeDeals = [];
