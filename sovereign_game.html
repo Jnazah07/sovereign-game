@@ -3697,6 +3697,7 @@
           <div class="section-title">R&amp;D &amp; Active Timers</div>
           <div class="section-sub">Multi-Turn Operations · Weapons Tracks</div>
         </div>
+        <button type="button" class="btn btn-gold btn-sm" id="btnNewRnd">+ New Research</button>
       </div>
 
       <div class="card card-gold">
@@ -3866,33 +3867,49 @@
       </div>
 
       <div class="card">
-        <div class="card-label"><span>Carryover Budget Allocation</span><span class="gold-text">Tax: ${state.budget.taxRate}%</span></div>
-        <div class="text-xs text-dim mb-2">Budget holds automatically every turn unless you edit and apply changes below.</div>
+        <div class="card-label"><span>Carryover Budget Allocation</span><span class="gold-text" id="taxBadgeLbl">Tax: ${state.budget.taxRate}%</span></div>
+        <div class="text-xs text-dim mb-2">Drag any slider below to edit live. Budget holds automatically every turn until changed.</div>
         <div class="field">
-          <label for="taxSlider">Headline Tax Rate (${state.budget.taxRate}%)</label>
+          <label for="taxSlider" id="taxSliderLbl">Headline Tax Rate (${state.budget.taxRate}%)</label>
           <input id="taxSlider" type="range" min="15" max="60" value="${state.budget.taxRate}" style="accent-color:var(--gold); width:100%;" />
+          <div class="text-xs text-dim" id="taxImpactLbl">${state.budget.taxRate > 42 ? 'High tax: +Treasury revenue, -Approval, -Growth' : state.budget.taxRate < 30 ? 'Low tax: +Approval, +Growth, -Treasury revenue' : 'Balanced tax rate: steady revenue and growth'}</div>
         </div>
-        ${Object.entries(state.budget.alloc).map(([k,v]) => `
+        <div class="row-between text-xs mb-2" style="padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid var(--border);">
+          <span>Total Allocation: <strong id="budgetTotalLbl" class="tabular ${Object.values(state.budget.alloc).reduce((a,b)=>a+Number(b),0)===100?'text-emerald':'text-gold'}">${Object.values(state.budget.alloc).reduce((a,b)=>a+Number(b),0)}%</strong> / 100%</span>
+          <button type="button" class="text-gold text-xs" style="font-weight:700;" id="btnAutoBalanceBudget">Auto-Balance 100%</button>
+        </div>
+        ${Object.entries(state.budget.alloc).map(([k,v], idx) => `
           <div class="mb-2">
-            <div class="row-between text-xs"><span>${esc(k)}</span><strong class="tabular">${v}%</strong></div>
-            <div class="bar-track"><div class="bar-fill bar-gold" style="width:${v*2}%"></div></div>
+            <div class="row-between text-xs">
+              <label for="bAlloc_${idx}">${esc(k)}</label>
+              <strong class="tabular text-gold" id="bAllocVal_${idx}">${v}%</strong>
+            </div>
+            <input type="range" id="bAlloc_${idx}" data-alloc-key="${esc(k)}" data-alloc-idx="${idx}" min="0" max="60" value="${v}" style="accent-color:var(--gold); width:100%;" />
           </div>`).join('')}
         <button type="button" class="btn btn-gold btn-sm btn-block mt-2" id="btnApplyBudget">Apply Edited Budget</button>
       </div>
 
       <div class="card">
         <div class="card-label"><span>Parliamentary Legislation</span><span class="green-text">${state.stats.loyalMPs}/${state.stats.totalSeats} Loyal</span></div>
-        ${state.bills.map(b => `
-          <div class="card-inset mb-2">
-            <div class="row-between">
-              <strong style="font-size:13px;">${esc(b.name)}</strong>
-              <span class="badge ${b.status==='Passed'?'badge-emerald':'badge-gold'}">${esc(b.status)}</span>
-            </div>
-            <div class="text-xs text-dim mt-2">${esc(b.desc)}</div>
-            <div class="row mt-2">
-              <button type="button" class="btn btn-sm btn-gold" data-bill-id="${b.id}" ${b.status==='Passed'?'disabled':''}>${b.status==='Passed'?'Law Active':'Vote & Pass'}</button>
-            </div>
-          </div>`).join('')}
+        ${state.bills.map(b => {
+          const done = b.status === 'Passed' || b.status === 'Rejected';
+          const badgeCls = b.status==='Passed' ? 'badge-emerald' : b.status==='Rejected' ? 'badge-red' : 'badge-gold';
+          const costTxt = b.cost ? `${b.cost > 0 ? '+' : ''}${state.currency}${b.cost}B` : 'Cost neutral';
+          return `
+            <div class="card-inset mb-2">
+              <div class="row-between">
+                <strong style="font-size:13px;">${esc(b.name)}</strong>
+                <span class="badge ${badgeCls}">${esc(b.status)}</span>
+              </div>
+              <div class="text-xs text-dim mt-2">${esc(b.desc)}</div>
+              <div class="text-xs mt-2" style="color:#a7f3d0;"><strong>Impact:</strong> ${costTxt} · Needs ${needSeats}/${state.stats.totalSeats} loyal seats</div>
+              <div class="text-xs text-dim"><strong>If rejected:</strong> Avoids cost/controversy; may lower approval or backbench loyalty.</div>
+              <div class="row mt-2" style="gap:8px;">
+                <button type="button" class="btn btn-sm btn-gold" data-bill-id="${b.id}" ${done?'disabled':''}>${b.status==='Passed'?'Law Active':b.status==='Rejected'?'Blocked':'Vote & Pass'}</button>
+                ${done ? '' : `<button type="button" class="btn btn-sm btn-red" data-reject-bill="${b.id}">✕ Reject Bill</button>`}
+              </div>
+            </div>`;
+        }).join('')}
       </div>
     `;
   }
@@ -4000,13 +4017,13 @@
       <div class="card">
         <div class="card-label"><span>Polling &amp; Electorate</span></div>
         <div class="two-grid">
-          <div class="card-inset">
+          <button type="button" class="card-inset" style="text-align:left; cursor:pointer;" id="btnOpenPollsDetail">
             <div class="row-between">
               <strong class="text-xs">📊 Opinion Polls</strong>
               <svg width="82" height="28" viewBox="0 0 82 28" aria-hidden="true"><polyline fill="none" stroke="#34d399" stroke-width="2" points="${sparkPoints}"/></svg>
             </div>
-            <div class="text-xs text-dim mt-2">${state.stats.approval}% Approval · ${state.stats.poll}% Vote Share</div>
-          </div>
+            <div class="text-xs text-dim mt-2">${state.stats.approval}% Approval · ${state.stats.poll}% Vote Share<br><span class="text-gold">Open Trend →</span></div>
+          </button>
           <button type="button" class="card-inset" style="text-align:left; cursor:pointer;" id="btnOpenElectionMap">
             <strong class="text-xs">🗺 Election Map</strong>
             <div class="text-xs text-dim mt-2">${state.stats.loyalMPs} / ${state.stats.totalSeats} Seats<br><span class="text-gold">Open Regional Swing →</span></div>
@@ -4079,7 +4096,7 @@
       <div class="field">
         <label>Map Style</label>
         <select id="setMap" class="select">
-          <option value="ascii" ${state.settings.mapStyle==='ascii'?'selected':''}>ASCII / Unicode Map</option>
+          <option value="map" ${state.settings.mapStyle!=='table'?'selected':''}>Real World SVG Map</option>
           <option value="table" ${state.settings.mapStyle==='table'?'selected':''}>Clean Border &amp; Frontline Table</option>
         </select>
       </div>
@@ -4153,23 +4170,42 @@
     document.getElementById('btnImportSnapshotDlg').onclick = () => { dlg.close(); openImportDialog(); };
   }
 
+  // Geographic coordinates (approx lon/lat) for all 29 playable nations on the real SVG World Map
+  const WORLD_COORDS = {
+    UK: [-2, 54], US: [-98, 39], CA: [-106, 56], PA: [-80, 9], AR: [-64, -34], BR: [-51, -14],
+    FR: [2, 46], DE: [10, 51], IT: [12, 43], GR: [22, 39], TR: [35, 39], UA: [31, 49],
+    RU: [90, 62], USSR_EX: [66, 50], EG: [30, 26], MA: [-7, 32], NG: [8, 9], ZA: [24, -29],
+    SA: [45, 24], IL: [35, 31], PS: [35.3, 32], IR: [53, 32], AF: [67, 34], PK: [69, 30],
+    IN: [78, 22], CN: [104, 35], JP: [138, 36], AU: [134, -25], NZ: [173, -41]
+  };
+
+  function lonLatToSvg(lon, lat) {
+    const x = ((lon + 180) / 360) * 800;
+    const y = ((90 - lat) / 180) * 400;
+    return [Number(x.toFixed(1)), Number(y.toFixed(1))];
+  }
+
   function openMapDialog(mode = 'strategic') {
     const dlg = document.getElementById('dlgMap');
     const title = document.getElementById('dlgMapTitle');
     const body = document.getElementById('dlgMapBody');
-    const isAscii = state.settings.mapStyle === 'ascii';
+    const isTable = state.settings.mapStyle === 'table';
 
     if (mode === 'election') {
       title.textContent = '🗳 Election & Regional Swing Map';
       const regions = [
-        { name: 'London / Capital', lean: state.stats.poll >= 44 ? 'Governing' : 'Swing', seats: Math.round(state.stats.totalSeats * 0.14), swing: '+2.4%' },
-        { name: 'Industrial North', lean: state.stats.approval >= 52 ? 'Governing' : 'Opposition', seats: Math.round(state.stats.totalSeats * 0.24), swing: '+0.8%' },
+        { name: 'Capital Metro', lean: state.stats.poll >= 44 ? 'Governing' : 'Swing', seats: Math.round(state.stats.totalSeats * 0.14), swing: '+2.4%' },
+        { name: 'Industrial Belt', lean: state.stats.approval >= 52 ? 'Governing' : 'Opposition', seats: Math.round(state.stats.totalSeats * 0.24), swing: '+0.8%' },
         { name: 'Suburban Heartlands', lean: 'Swing', seats: Math.round(state.stats.totalSeats * 0.30), swing: '-0.6%' },
-        { name: 'Scotland / Provinces', lean: state.stats.tension > 60 ? 'Opposition' : 'Battleground', seats: Math.round(state.stats.totalSeats * 0.18), swing: '-1.9%' },
+        { name: 'Outer Provinces', lean: state.stats.tension > 60 ? 'Opposition' : 'Battleground', seats: Math.round(state.stats.totalSeats * 0.18), swing: '-1.9%' },
         { name: 'Coastal & Rural', lean: 'Governing', seats: Math.round(state.stats.totalSeats * 0.14), swing: '+1.1%' }
       ];
       body.innerHTML = `
-        <div class="text-xs text-dim mb-2">Projected Seat Balance: <strong class="text-emerald">${state.stats.loyalMPs}</strong> / ${state.stats.totalSeats} Loyal MPs</div>
+        <div class="text-xs text-dim mb-2">Projected Seat Balance: <strong class="text-emerald">${state.stats.loyalMPs}</strong> / ${state.stats.totalSeats} Loyal MPs · Approval ${state.stats.approval}%</div>
+        <div style="display:flex; gap:4px; height:14px; border-radius:6px; overflow:hidden; margin-bottom:10px;">
+          <div style="width:${Math.round((state.stats.loyalMPs/state.stats.totalSeats)*100)}%; background:#34d399;"></div>
+          <div style="flex:1; background:#ef4444;"></div>
+        </div>
         <table class="data-table">
           <thead><tr><th>Region</th><th>Seats</th><th>Lean</th><th>Swing</th></tr></thead>
           <tbody>
@@ -4177,20 +4213,109 @@
           </tbody>
         </table>`;
     } else {
-      title.textContent = `🧭 Strategic Map (${isAscii ? 'ASCII' : 'Table'})`;
-      if (isAscii) {
+      title.textContent = `🌍 World Strategic Map (${isTable ? 'Table' : 'Live Map'})`;
+      if (!isTable) {
+        const homeCoords = WORLD_COORDS[state.countryKey] || [0, 30];
+        const [hx, hy] = lonLatToSvg(homeCoords[0], homeCoords[1]);
+        const allyKeys = (COUNTRIES[state.countryKey]?.allies || []).filter(k => WORLD_COORDS[k]);
+        const arcs = allyKeys.map(ak => {
+          const [ax, ay] = lonLatToSvg(WORLD_COORDS[ak][0], WORLD_COORDS[ak][1]);
+          const mx = (hx + ax) / 2;
+          const my = Math.min(hy, ay) - 22;
+          return `<path d="M${hx},${hy} Q${mx},${my} ${ax},${ay}" fill="none" stroke="rgba(52,211,153,0.55)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+        }).join('');
+        const pins = Object.entries(WORLD_COORDS).map(([k, [lon, lat]]) => {
+          const [x, y] = lonLatToSvg(lon, lat);
+          const isHome = k === state.countryKey;
+          const isAlly = allyKeys.includes(k);
+          const col = isHome ? '#d4af63' : isAlly ? '#34d399' : '#60a5fa';
+          const r = isHome ? 6.5 : 4.2;
+          return `
+            <g class="map-pin" data-map-country="${k}" style="cursor:pointer;">
+              <circle cx="${x}" cy="${y}" r="13" fill="transparent"/>
+              ${isHome ? `<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#d4af63" stroke-opacity="0.45" stroke-width="1.5" pointer-events="none"/>` : ''}
+              <circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="#0a0b0d" stroke-width="1.2"/>
+              <text x="${x}" y="${y - 8}" text-anchor="middle" fill="${isHome ? '#f7dfa0' : '#cbd5e1'}" font-size="${isHome ? 10 : 7.8}" font-weight="${isHome ? '800' : '600'}" pointer-events="none">${k}</text>
+            </g>`;
+        }).join('');
+
         body.innerHTML = `
-          <pre class="ascii-map">╔══════════════════════════════════════╗
-║  ARCTIC / NORTH SEA  [NATO PATROL]   ║
-║     ~~~~  ~~~▲~~~  ~~~~  [DEFCON ${state.stats.defcon}]  ║
-║   ┌─────────┐    ░░░░░░░  ┌───────┐  ║
-║   │  ${state.countryKey.padEnd(2)} HQ  │◄══►│BALTIC │──┤ RIVAL │  ║
-║   │ (ALLY)  │    │ PACT  │  │ T:${String(state.stats.tension).padStart(2)}  │  ║
-║   └────┬────┘    └───────┘  └───────┘  ║
-║   ═════╩═══  DOVER SUPPLY ROUTE  ════  ║
-║        ▲ ACTIVE OP: ${state.covertOps.length} COVERT         ║
-╚══════════════════════════════════════╝</pre>
-          <div class="text-xs text-dim mt-2">Legend: ◄══► Supply Line · ▲ Patrol/Alert · ░ Gray-Zone · T: Tension %</div>`;
+          <div style="background:#070d16; border:1px solid rgba(212,175,99,0.28); border-radius:10px; overflow:hidden;">
+            <svg viewBox="0 0 800 400" style="width:100%; height:auto; display:block;" role="img" aria-label="Interactive World Strategic Map">
+              <!-- Latitude/Longitude grid -->
+              <g stroke="rgba(148,163,184,0.1)" stroke-width="0.7" pointer-events="none">
+                <line x1="0" y1="100" x2="800" y2="100"/><line x1="0" y1="200" x2="800" y2="200"/><line x1="0" y1="300" x2="800" y2="300"/>
+                <line x1="200" y1="0" x2="200" y2="400"/><line x1="400" y1="0" x2="400" y2="400"/><line x1="600" y1="0" x2="600" y2="400"/>
+              </g>
+              <!-- Stylized World Continents -->
+              <g fill="#16212f" stroke="#2d3e52" stroke-width="1.1" pointer-events="none">
+                <!-- North America -->
+                <path d="M55,55 L185,48 L245,88 L225,135 L185,155 L178,185 L155,195 L138,175 L125,150 L95,120 L58,95 Z"/>
+                <!-- Greenland -->
+                <path d="M275,28 L335,24 L350,55 L312,72 L280,55 Z"/>
+                <!-- South America -->
+                <path d="M188,200 L248,208 L292,248 L275,305 L242,358 L222,356 L212,305 L195,255 Z"/>
+                <!-- Europe -->
+                <path d="M368,62 L448,58 L468,85 L445,112 L412,118 L378,110 L365,92 Z"/>
+                <!-- UK -->
+                <path d="M378,70 L392,68 L394,86 L380,88 Z"/>
+                <!-- Africa -->
+                <path d="M374,126 L448,125 L495,165 L498,215 L472,272 L445,308 L418,302 L405,245 L382,205 L368,162 Z"/>
+                <!-- Asia & Middle East -->
+                <path d="M448,56 L665,52 L735,88 L715,135 L665,165 L615,172 L585,208 L555,215 L525,180 L488,162 L462,135 L448,98 Z"/>
+                <!-- Japan -->
+                <path d="M700,104 L718,108 L712,132 L696,126 Z"/>
+                <!-- Australia -->
+                <path d="M635,255 L728,252 L748,295 L725,332 L662,326 L628,295 Z"/>
+                <!-- New Zealand -->
+                <path d="M755,322 L772,330 L762,352 L748,342 Z"/>
+              </g>
+              <!-- Alliance arcs -->
+              ${arcs}
+              <!-- Nation markers -->
+              ${pins}
+            </svg>
+          </div>
+          <div class="row wrap mt-2 text-xs text-dim" style="gap:10px;">
+            <span><strong style="color:#d4af63;">●</strong> Your HQ (${esc(state.countryKey)})</span>
+            <span><strong style="color:#34d399;">●</strong> Allies</span>
+            <span><strong style="color:#60a5fa;">●</strong> Other Nations</span>
+            <span>· DEFCON ${state.stats.defcon} · Tension ${state.stats.tension}%</span>
+          </div>
+          <div class="card-inset mt-2" id="mapNationDetail">
+            <div class="text-xs text-dim">Tap any country dot on the map above to inspect its constitution, HQ, and diplomatic/covert actions.</div>
+          </div>`;
+
+        body.querySelectorAll('[data-map-country]').forEach(g => {
+          g.onclick = () => {
+            const k = g.dataset.mapCountry;
+            const c = COUNTRIES[k];
+            const det = document.getElementById('mapNationDetail');
+            if (!c || !det) return;
+            const isSelf = k === state.countryKey;
+            const isAlly = allyKeys.includes(k);
+            det.innerHTML = `
+              <div class="row-between">
+                <strong style="font-size:13px;">${c.flag || '🌍'} ${esc(c.name)} ${isSelf ? '(YOU)' : isAlly ? '· ALLY' : ''}</strong>
+                <span class="badge ${isSelf?'badge-gold':isAlly?'badge-emerald':'badge-cyan'}">${esc(k)}</span>
+              </div>
+              <div class="text-xs text-dim mt-1"><strong>HQ:</strong> ${esc(c.hq)} · <strong>System:</strong> ${esc(c.system)}</div>
+              <div class="text-xs text-dim"><strong>Constitution:</strong> ${esc(c.constitution)}</div>
+              <div class="text-xs text-dim"><strong>Passage Rule:</strong> ${esc(c.vetoRule)}</div>
+              ${isSelf ? '' : `
+                <div class="row wrap mt-2" style="gap:6px;">
+                  <button type="button" class="btn btn-sm btn-gold" data-map-act="pact" data-map-k="${k}">🤝 Offer Pact</button>
+                  <button type="button" class="btn btn-sm btn-red" data-map-act="covert" data-map-k="${k}">🕶 Covert Op</button>
+                </div>`}`;
+            det.querySelectorAll('[data-map-act]').forEach(btn => {
+              btn.onclick = () => {
+                dlg.close();
+                if (btn.dataset.mapAct === 'pact') openNewPactModal(btn.dataset.mapK);
+                else openCovertOpModal(btn.dataset.mapK);
+              };
+            });
+          };
+        });
       } else {
         body.innerHTML = `
           <table class="data-table">
@@ -4203,11 +4328,15 @@
           </table>`;
       }
     }
-    document.getElementById('btnToggleMapStyle').onclick = () => {
-      state.settings.mapStyle = state.settings.mapStyle === 'ascii' ? 'table' : 'ascii';
-      saveState();
-      openMapDialog('strategic');
-    };
+    const tog = document.getElementById('btnToggleMapStyle');
+    if (tog) {
+      tog.textContent = isTable ? 'World Map' : 'Table View';
+      tog.onclick = () => {
+        state.settings.mapStyle = state.settings.mapStyle === 'table' ? 'map' : 'table';
+        saveState();
+        openMapDialog('strategic');
+      };
+    }
     dlg.showModal();
   }
 
@@ -4218,6 +4347,233 @@
     document.getElementById('dlgActionFoot').innerHTML = footHtml;
     dlg.showModal();
     if (onMount) onMount(dlg);
+  }
+
+  function countryOptionsHtml(selectedKey = '', excludeSelf = true) {
+    return Object.entries(COUNTRIES)
+      .filter(([k]) => !excludeSelf || k !== state.countryKey)
+      .map(([k, c]) => `<option value="${k}" ${k===selectedKey?'selected':''}>${c.flag || '🌍'} ${esc(c.name)}</option>`)
+      .join('');
+  }
+
+  const RND_PRESETS = [
+    { name: 'Stealth Swarm UAV Mk III', cost: 2.2, turns: 3, effect: '+3% approval · Air dominance', risk: 'Medium · +4 tension if leaked', info: 'Autonomous drone swarm for ISR and precision strike.' },
+    { name: 'Quantum Radar Array', cost: 2.8, turns: 4, effect: '+2% approval · Stealth detection', risk: 'Low · High upfront cost', info: 'Detects low-observable aircraft and cruise missiles.' },
+    { name: 'Anti-Satellite Laser Grid', cost: 3.5, turns: 5, effect: '-1 DEFCON deterrent · High leverage', risk: 'High · +14 global tension', info: 'Disables rival spy satellites during crisis.' },
+    { name: 'AI Cyber Warfare Suite', cost: 1.8, turns: 3, effect: '+10% covert success · Grid defence', risk: 'Medium · Attribution backlash', info: 'Zero-day automated defence and offensive cyber tools.' },
+    { name: 'Bio-Defence & Rapid Vaccine', cost: 2.0, turns: 3, effect: '+3% approval · Pandemic shield', risk: 'Low · Slows defence spend', info: 'Protects hospitals and troops from biological shocks.' },
+    { name: 'Hypersonic Glide Vehicle', cost: 4.0, turns: 5, effect: 'Strategic deterrence · +4% poll', risk: 'Very High · +18 tension', info: 'Mach-10 maneuverable warhead bypassing missile shields.' }
+  ];
+
+  function openNewRndModal() {
+    let selected = RND_PRESETS[0];
+    openActionDialog(
+      '🧪 Launch New R&D / Weapons Program',
+      `<div class="text-xs text-dim mb-2">Pick a suggested program below or type your own custom directive.</div>
+       <div style="display:flex; flex-direction:column; gap:6px; max-height:210px; overflow-y:auto; margin-bottom:10px;">
+         ${RND_PRESETS.map((p, i) => `
+           <button type="button" class="briefing-choice-card" data-rnd-preset="${i}" style="${i===0?'border-color:var(--gold);':''}">
+             <div class="row-between"><strong style="font-size:12.5px;">${esc(p.name)}</strong><span class="badge badge-gold">${state.currency}${p.cost}B · ${p.turns}t</span></div>
+             <div class="text-xs text-dim">${esc(p.info)}</div>
+             <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> ${esc(p.effect)}</div>
+             <div class="text-xs" style="color:#fca5a5;"><strong>Risk:</strong> ${esc(p.risk)}</div>
+           </button>`).join('')}
+       </div>
+       <div class="field"><label for="rndCustomName">Custom Research / Weapon Name</label><input id="rndCustomName" class="input" value="${esc(selected.name)}" placeholder="Enter your own weapon or tech name" /></div>
+       <div class="two-grid">
+         <div class="field"><label for="rndMode">Track Mode</label><select id="rndMode" class="select"><option value="Solo">Solo (Full control)</option><option value="Allied">Allied (Faster +20%)</option></select></div>
+         <div class="field"><label for="rndTurns">Duration (Turns)</label><input id="rndTurns" type="number" class="input" min="2" max="8" value="${selected.turns}" /></div>
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnStartRnd">Start Research</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-rnd-preset]').forEach(btn => {
+          btn.onclick = () => {
+            selected = RND_PRESETS[Number(btn.dataset.rndPreset)];
+            dlg.querySelectorAll('[data-rnd-preset]').forEach(x => x.style.borderColor = '');
+            btn.style.borderColor = 'var(--gold)';
+            document.getElementById('rndCustomName').value = selected.name;
+            document.getElementById('rndTurns').value = selected.turns;
+          };
+        });
+        document.getElementById('btnStartRnd').onclick = () => {
+          const name = document.getElementById('rndCustomName').value.trim();
+          if (!name) return;
+          const mode = document.getElementById('rndMode').value;
+          const turns = clamp(parseInt(document.getElementById('rndTurns').value, 10) || 3, 2, 8);
+          const cost = mode === 'Allied' ? Number((selected.cost * 0.75).toFixed(1)) : selected.cost;
+          state.weapons.unshift({ id: 'w_' + Date.now(), name, mode, status: 'In Dev', progress: 12, cost });
+          applyFx({
+            treasury: -cost,
+            approval: 1,
+            timer: { name, category: 'R&D', turns, total: turns, desc: `${mode} research · ${selected.info}` }
+          }, `Started R&D: ${name}`);
+          saveState(); dlg.close(); render(); showToast(`Started ${name} (${turns} turns)`);
+        };
+      }
+    );
+  }
+
+  const PACT_PRESETS = [
+    { name: 'Mutual Defense Shield', cost: -0.8, effect: '+10 ally rel · Stronger deterrence', risk: 'May pull you into ally wars (+6 tension)', info: 'Attack on one signatory triggers collective response.' },
+    { name: 'AI & Cyber Defense Treaty', cost: -0.5, effect: '+6 ally rel · Shared cyber alerts', risk: 'Minimal · Intel leak exposure', info: 'Real-time threat sharing & joint CERT rapid response.' },
+    { name: 'Free Trade & Energy Corridor', cost: -0.4, effect: '+0.3% growth · -0.2% inflation', risk: 'Domestic industry pushback (-1 approval)', info: 'Zero-tariff energy pipelines, ports, and critical minerals.' },
+    { name: 'Maritime Security Coalition', cost: -1.0, effect: '+8 ally rel · Open shipping lanes', risk: '+8 tension with rival navies', info: 'Joint escort patrols through contested straits.' },
+    { name: 'Joint Sovereign Credit Facility', cost: 2.0, effect: '+2.0B reserves · +2 debt rating', risk: 'Shared default liability', info: 'Cross-guaranteed emergency liquidity reserve pool.' }
+  ];
+
+  function openNewPactModal(defaultPartnerKey = '') {
+    let selected = PACT_PRESETS[0];
+    openActionDialog(
+      '🤝 Found New Pact / Treaty',
+      `<div class="text-xs text-dim mb-2">Choose a suggested treaty or write your own custom pact below.</div>
+       <div style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto; margin-bottom:10px;">
+         ${PACT_PRESETS.map((p, i) => `
+           <button type="button" class="briefing-choice-card" data-pact-preset="${i}" style="${i===0?'border-color:var(--gold);':''}">
+             <div class="row-between"><strong style="font-size:12.5px;">${esc(p.name)}</strong><span class="badge badge-gold">${p.cost>=0?'+':''}${state.currency}${p.cost}B</span></div>
+             <div class="text-xs text-dim">${esc(p.info)}</div>
+             <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> ${esc(p.effect)}</div>
+             <div class="text-xs" style="color:#fca5a5;"><strong>What could happen:</strong> ${esc(p.risk)}</div>
+           </button>`).join('')}
+       </div>
+       <div class="field"><label for="pactPartner">Primary Partner Country</label><select id="pactPartner" class="select">${countryOptionsHtml(defaultPartnerKey || 'US')}</select></div>
+       <div class="field"><label for="pactName">Pact Name (or type your own)</label><input id="pactName" class="input" value="${esc(selected.name)}" placeholder="e.g. Indo-Atlantic Shield" /></div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnDoPact">Sign Pact</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-pact-preset]').forEach(btn => {
+          btn.onclick = () => {
+            selected = PACT_PRESETS[Number(btn.dataset.pactPreset)];
+            dlg.querySelectorAll('[data-pact-preset]').forEach(x => x.style.borderColor = '');
+            btn.style.borderColor = 'var(--gold)';
+            document.getElementById('pactName').value = selected.name;
+          };
+        });
+        document.getElementById('btnDoPact').onclick = () => {
+          const name = document.getElementById('pactName').value.trim();
+          const partnerKey = document.getElementById('pactPartner').value;
+          const partnerName = COUNTRIES[partnerKey]?.name || partnerKey;
+          if (!name) return;
+          state.alliances.push({ id: 'a_' + Date.now(), name: `${name} (${partnerKey})`, type: 'Custom Pact', status: 'Active', cohesion: 85 });
+          applyFx({ treasury: selected.cost, leaderRel: 6, approval: 1 }, `Signed Pact: ${name} with ${partnerName}`);
+          state.headlines.unshift(`DIPLOMACY: ${state.countryName} signs “${name}” with ${partnerName}.`);
+          saveState(); dlg.close(); render(); showToast(`Signed ${name} with ${partnerName}!`);
+        };
+      }
+    );
+  }
+
+  const COVERT_PRESETS = [
+    { id: 'assassination', name: 'Plot Assassination', codename: 'Operation Silent Crown', cost: -1.8, risk: 48, turns: 3, yield: 'Extreme', effect: 'Removes rival leader · Major destabilization', whatHappens: 'If exposed: DEFCON -1, +25 tension, severe sanctions & retaliation risk against YOU.', info: 'Covert targeting of senior leadership in target nation.' },
+    { id: 'regime', name: 'Regime Change / Coup Funding', codename: 'Operation Velvet Shift', cost: -2.5, risk: 38, turns: 4, yield: 'High', effect: 'Installs friendly faction · +12 leverage', whatHappens: 'If exposed: civil unrest, +20 tension, allies may condemn.', info: 'Funds rival generals, opposition networks, and media assets.' },
+    { id: 'cyber', name: 'Cyber Grid Sabotage', codename: 'Operation Glass Lantern', cost: -0.9, risk: 22, turns: 2, yield: 'High', effect: 'Disables telecom & power nodes', whatHappens: 'Medium chance of counter-cyberattack on your grid.', info: 'Deploys stealth malware inside target infrastructure.' },
+    { id: 'disinfo', name: 'Election & Media Meddling', codename: 'Operation Echo Chamber', cost: -0.7, risk: 18, turns: 3, yield: 'Medium', effect: 'Weakens rival approval & stability', whatHappens: 'If traced: diplomatic expulsions and press scandal.', info: 'Coordinated bot farms and leaked opposition dossiers.' },
+    { id: 'espionage', name: 'Tech & Military Espionage', codename: 'Operation Silver Key', cost: -0.8, risk: 15, turns: 2, yield: 'High', effect: 'Steals R&D blueprints (+25% progress)', whatHappens: 'Low exposure risk; asset arrest if compromised.', info: 'Recruits inside informants inside target defence labs.' }
+  ];
+
+  function openCovertOpModal(defaultTargetKey = '') {
+    let selected = COVERT_PRESETS[0];
+    openActionDialog(
+      '🕶 Authorize Covert Operation',
+      `<div class="field"><label for="coCountry">Target Country</label><select id="coCountry" class="select">${countryOptionsHtml(defaultTargetKey || 'IR')}</select></div>
+       <div class="text-xs text-dim mb-2">Choose an operation type (or customize your own codename below):</div>
+       <div style="display:flex; flex-direction:column; gap:6px; max-height:200px; overflow-y:auto; margin-bottom:10px;">
+         ${COVERT_PRESETS.map((p, i) => `
+           <button type="button" class="briefing-choice-card" data-co-preset="${i}" style="${i===0?'border-color:var(--crimson);':''}">
+             <div class="row-between"><strong style="font-size:12.5px;">${esc(p.name)}</strong><span class="badge ${p.risk>=35?'badge-red':'badge-gold'}">Risk ${p.risk}% · ${state.currency}${Math.abs(p.cost)}B</span></div>
+             <div class="text-xs text-dim">${esc(p.info)}</div>
+             <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> ${esc(p.effect)}</div>
+             <div class="text-xs" style="color:#fca5a5;"><strong>What could happen:</strong> ${esc(p.whatHappens)}</div>
+           </button>`).join('')}
+       </div>
+       <div class="field"><label for="coName">Operation Codename (customizable)</label><input id="coName" class="input" value="${esc(selected.codename)}" /></div>
+       <div class="field"><label for="coTarget">Specific Target / Custom Directive</label><input id="coTarget" class="input" placeholder="e.g. Leader motorcade, defence ministry, telecom hub" /></div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-red btn-sm" id="btnDoCo">Authorize Op</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-co-preset]').forEach(btn => {
+          btn.onclick = () => {
+            selected = COVERT_PRESETS[Number(btn.dataset.coPreset)];
+            dlg.querySelectorAll('[data-co-preset]').forEach(x => x.style.borderColor = '');
+            btn.style.borderColor = selected.risk >= 35 ? 'var(--crimson)' : 'var(--gold)';
+            document.getElementById('coName').value = selected.codename;
+          };
+        });
+        document.getElementById('btnDoCo').onclick = () => {
+          const cKey = document.getElementById('coCountry').value;
+          const cName = COUNTRIES[cKey]?.name || cKey;
+          const name = document.getElementById('coName').value.trim() || selected.codename;
+          const detail = document.getElementById('coTarget').value.trim() || selected.name;
+          const fullTarget = `${cName} — ${detail}`;
+          state.covertOps.unshift({
+            id: 'co_' + Date.now(),
+            name: `${name} (${selected.name})`,
+            target: fullTarget,
+            risk: selected.risk,
+            progress: 15,
+            status: 'Active',
+            yield: selected.yield
+          });
+          const fx = {
+            treasury: selected.cost,
+            tension: selected.id === 'assassination' ? 14 : selected.id === 'regime' ? 10 : 5,
+            defcon: selected.id === 'assassination' ? -1 : 0,
+            timer: { name: `${name} → ${cKey}`, category: 'Covert', turns: selected.turns, total: selected.turns, desc: `${selected.name} against ${fullTarget}` }
+          };
+          applyFx(fx, `Covert Op Authorized: ${selected.name} (${cName})`);
+          state.headlines.unshift(`INTELLIGENCE: Unconfirmed covert activity reported near ${cName}.`);
+          saveState(); dlg.close(); render(); showToast(`${selected.name} launched against ${cName}`);
+        };
+      }
+    );
+  }
+
+  function openMilitaryModal(kind) {
+    const metaMap = {
+      strike: { title: '🎯 Surgical Strike', cost: -2.4, turns: 2, effect: '+2% approval · Neutralizes military target', risk: 'DEFCON -1 · +18 tension · Retaliation risk', info: 'Precision air and missile sortie against hardened installations.' },
+      blockade: { title: '⚓ Naval Blockade', cost: -1.8, turns: 4, effect: 'Cuts rival supply routes · High leverage', risk: '+14 tension · Global shipping disruption', info: 'Enforces maritime exclusion zone across key choke points.' },
+      embassy: { title: '🏛 Embassy Cut & Sanctions', cost: -0.3, turns: 2, effect: '+1% approval · Diplomatic isolation', risk: '-4 ally/rival rel · +6 tension', info: 'Expels diplomats, freezes assets, and suspends bilateral visas.' }
+    };
+    const m = metaMap[kind] || metaMap.strike;
+    openActionDialog(
+      m.title,
+      `<div class="field"><label for="milCountry">Target Country</label><select id="milCountry" class="select">${countryOptionsHtml('IR')}</select></div>
+       <div class="card-inset">
+         <div class="text-xs text-dim mb-1">${esc(m.info)}</div>
+         <div class="text-xs"><strong>Cost:</strong> <span class="text-gold">${state.currency}${Math.abs(m.cost)}B</span> · <strong>Duration:</strong> ${m.turns} turns</div>
+         <div class="text-xs" style="color:#34d399;"><strong>Effect:</strong> ${esc(m.effect)}</div>
+         <div class="text-xs" style="color:#fca5a5;"><strong>What could happen:</strong> ${esc(m.risk)}</div>
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-red btn-sm" id="btnConfirmMil">Confirm Order</button>`,
+      (dlg) => {
+        document.getElementById('btnConfirmMil').onclick = () => {
+          const cKey = document.getElementById('milCountry').value;
+          const cName = COUNTRIES[cKey]?.name || cKey;
+          if (kind === 'strike') applyFx({ treasury: -2.4, defcon: -1, tension: 18, approval: 2, timer: { name: `Surgical Strike: ${cName}`, category: 'Military', turns: 2, total: 2, desc: `Precision air/missile sortie on ${cName}.` } }, `Surgical Strike on ${cName}`);
+          else if (kind === 'blockade') applyFx({ treasury: -1.8, tension: 14, timer: { name: `Naval Blockade: ${cName}`, category: 'Military', turns: 4, total: 4, desc: `Sea-route interdiction against ${cName}.` } }, `Naval Blockade on ${cName}`);
+          else applyFx({ treasury: -0.3, leaderRel: -4, tension: 6, approval: 1 }, `Embassy Cut & Sanctions: ${cName}`);
+          state.headlines.unshift(`ALERT: ${state.countryName} authorizes ${m.title.replace(/^[^\s]+\s/, '')} against ${cName}.`);
+          saveState(); dlg.close(); render(); showToast(`${m.title} ordered against ${cName}!`);
+        };
+      }
+    );
+  }
+
+  function openPollsDetailModal() {
+    const hist = state.pollHistory || [state.stats.poll];
+    openActionDialog(
+      '📊 Opinion Polls & Electorate',
+      `<div class="two-grid mb-2">
+         <div class="card-inset"><div class="text-xs text-dim">Approval</div><div style="font-size:20px; font-weight:800;" class="text-emerald">${state.stats.approval}%</div></div>
+         <div class="card-inset"><div class="text-xs text-dim">Vote Share</div><div style="font-size:20px; font-weight:800;" class="text-gold">${state.stats.poll}%</div></div>
+       </div>
+       <div class="text-xs text-dim mb-2">Recent Polling Trend (${hist.length} turns):</div>
+       <div style="display:flex; align-items:flex-end; gap:6px; height:84px; padding:8px; background:rgba(255,255,255,0.03); border-radius:8px;">
+         ${hist.map((v, i) => `<div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; height:100%; justify-content:flex-end;"><span class="text-xs" style="font-size:9px;">${v}</span><div style="width:100%; height:${clamp(v, 10, 100)}%; background:var(--emerald); border-radius:3px 3px 0 0;"></div></div>`).join('')}
+       </div>
+       <div class="text-xs text-dim mt-2">Seat Balance: <strong>${state.stats.loyalMPs}</strong> / ${state.stats.totalSeats} loyal seats.</div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Close</button><button type="button" class="btn btn-gold btn-sm" id="btnPollsOpenElec">Open Election Map →</button>`,
+      (dlg) => {
+        document.getElementById('btnPollsOpenElec').onclick = () => { dlg.close(); openMapDialog('election'); };
+      }
+    );
   }
 
   function openImportDialog() {
@@ -4284,6 +4640,13 @@
                     <span class="briefing-choice-fx ${ch.neg ? 'neg' : ''}">${esc(ch.fxText || '')}</span>
                   </button>
                 `).join('')}
+                <div class="card-inset mt-1">
+                  <div class="briefing-choice-kind mb-1">CUSTOM · ADD YOUR OWN RESPONSE</div>
+                  <div class="row" style="gap:6px;">
+                    <input id="briefCustomInput" type="text" class="input" placeholder="Type your own decision…" />
+                    <button type="button" class="btn btn-gold btn-sm" id="btnBriefCustomSend">Send</button>
+                  </div>
+                </div>
               </div>`
           }`;
         openActionDialog(
@@ -4308,6 +4671,22 @@
                 showToast(item.isAssassination ? 'Security response ordered!' : 'Briefing answered!');
               };
             });
+            const custBtn = document.getElementById('btnBriefCustomSend');
+            const custInp = document.getElementById('briefCustomInput');
+            if (custBtn && custInp) {
+              custBtn.onclick = () => {
+                const txt = custInp.value.trim();
+                if (!txt) return;
+                item.replied = true;
+                item.chosenLabel = `Custom: ${txt}`;
+                item.meta = `Replied · Custom order routed to AI GM`;
+                dlg.close();
+                saveState();
+                currentView = 'chat';
+                render();
+                executeDirective(`Regarding "${item.title}": ${txt}`);
+              };
+            }
           }
         );
       };
@@ -4585,16 +4964,69 @@
       );
     };
 
-    // Bills & Budget
+    // R&D New Research button
+    const btnNewRnd = document.getElementById('btnNewRnd');
+    if (btnNewRnd) btnNewRnd.onclick = openNewRndModal;
+
+    // Bills & Budget (LIVE sliders + individual allocations + Reject Bill)
     const taxSlider = document.getElementById('taxSlider');
-    if (taxSlider) taxSlider.oninput = e => { state.budget.taxRate = Number(e.target.value); };
+    if (taxSlider) taxSlider.oninput = e => {
+      const val = Number(e.target.value);
+      state.budget.taxRate = val;
+      const lbl = document.getElementById('taxSliderLbl');
+      const badge = document.getElementById('taxBadgeLbl');
+      const imp = document.getElementById('taxImpactLbl');
+      if (lbl) lbl.textContent = `Headline Tax Rate (${val}%)`;
+      if (badge) badge.textContent = `Tax: ${val}%`;
+      if (imp) imp.textContent = val > 42 ? 'High tax: +Treasury revenue, -Approval, -Growth' : val < 30 ? 'Low tax: +Approval, +Growth, -Treasury revenue' : 'Balanced tax rate: steady revenue and growth';
+    };
+
+    const refreshBudgetTotal = () => {
+      const tot = Object.values(state.budget.alloc).reduce((a, b) => a + Number(b), 0);
+      const totEl = document.getElementById('budgetTotalLbl');
+      if (totEl) {
+        totEl.textContent = `${tot}%`;
+        totEl.className = `tabular ${tot === 100 ? 'text-emerald' : 'text-gold'}`;
+      }
+    };
+
+    document.querySelectorAll('[data-alloc-key]').forEach(sl => {
+      sl.oninput = e => {
+        const key = sl.dataset.allocKey;
+        const idx = sl.dataset.allocIdx;
+        const val = Number(e.target.value);
+        state.budget.alloc[key] = val;
+        const valEl = document.getElementById(`bAllocVal_${idx}`);
+        if (valEl) valEl.textContent = `${val}%`;
+        refreshBudgetTotal();
+      };
+    });
+
+    const btnAutoBal = document.getElementById('btnAutoBalanceBudget');
+    if (btnAutoBal) btnAutoBal.onclick = () => {
+      const keys = Object.keys(state.budget.alloc);
+      const total = keys.reduce((a, k) => a + Number(state.budget.alloc[k] || 0), 0) || 1;
+      let assigned = 0;
+      keys.forEach((k, i) => {
+        if (i === keys.length - 1) state.budget.alloc[k] = Math.max(0, 100 - assigned);
+        else {
+          const v = Math.round((Number(state.budget.alloc[k] || 0) / total) * 100);
+          state.budget.alloc[k] = v;
+          assigned += v;
+        }
+      });
+      saveState(); render(); showToast('Budget auto-balanced to 100%');
+    };
+
     const btnApplyBudget = document.getElementById('btnApplyBudget');
     if (btnApplyBudget) btnApplyBudget.onclick = () => {
       state.budget.held = false;
       state.budget.lastEditedTurn = state.turn;
-      applyFx({ approval: state.budget.taxRate > 38 ? -2 : 1 }, `Budget Updated (Tax ${state.budget.taxRate}%)`);
-      saveState(); render(); showToast('Budget updated — will hold on future turns');
+      const tot = Object.values(state.budget.alloc).reduce((a, b) => a + Number(b), 0);
+      applyFx({ approval: state.budget.taxRate > 42 ? -2 : state.budget.taxRate < 30 ? 2 : 0 }, `Budget Updated (Tax ${state.budget.taxRate}%, Alloc ${tot}%)`);
+      saveState(); render(); showToast(`Budget saved (${tot}% allocated) — holds next turns`);
     };
+
     document.querySelectorAll('[data-bill-id]').forEach(b => {
       b.onclick = () => {
         const bill = state.bills.find(x => x.id === b.dataset.billId);
@@ -4612,27 +5044,26 @@
       };
     });
 
+    document.querySelectorAll('[data-reject-bill]').forEach(b => {
+      b.onclick = () => {
+        const bill = state.bills.find(x => x.id === b.dataset.rejectBill);
+        if (!bill) return;
+        bill.status = 'Rejected';
+        applyFx({ loyalty: -2, approval: -1 }, `Bill Rejected by Leadership: ${bill.name}`);
+        state.headlines.unshift(`PARLIAMENT: ${state.leaderName || 'Executive'} formally rejected “${bill.name}”.`);
+        saveState(); render(); showToast(`Rejected: ${bill.name}`);
+      };
+    });
+
     // World
     const btnMap = document.getElementById('btnOpenStrategicMap');
     if (btnMap) btnMap.onclick = () => openMapDialog('strategic');
     const btnElecMap = document.getElementById('btnOpenElectionMap');
     if (btnElecMap) btnElecMap.onclick = () => openMapDialog('election');
+    const btnPolls = document.getElementById('btnOpenPollsDetail');
+    if (btnPolls) btnPolls.onclick = openPollsDetailModal;
     const btnPact = document.getElementById('btnFoundPact');
-    if (btnPact) btnPact.onclick = () => {
-      openActionDialog(
-        'Found Custom Alliance / Pact',
-        `<div class="field"><label for="pactName">Pact Name</label><input id="pactName" class="input" placeholder="e.g. Indo-Atlantic Shield" /></div>`,
-        `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnDoPact">Found Pact</button>`,
-        (dlg) => {
-          document.getElementById('btnDoPact').onclick = () => {
-            const name = document.getElementById('pactName').value.trim();
-            if (!name) return;
-            state.alliances.push({ id: 'a_' + Date.now(), name, type: 'Custom Pact', status: 'Active', cohesion: 85 });
-            saveState(); dlg.close(); render(); showToast(`Founded ${name}`);
-          };
-        }
-      );
-    };
+    if (btnPact) btnPact.onclick = () => openNewPactModal('');
     document.querySelectorAll('[data-treaty]').forEach(b => {
       b.onclick = () => {
         const t = b.dataset.treaty;
@@ -4646,23 +5077,7 @@
 
     // Intel covert & military
     const btnNewOp = document.getElementById('btnNewCovertOp');
-    if (btnNewOp) btnNewOp.onclick = () => {
-      openActionDialog(
-        'Authorize Covert Operation',
-        `<div class="field"><label for="coName">Operation Codename</label><input id="coName" class="input" value="Operation Glass Lantern" /></div>
-         <div class="field"><label for="coTarget">Target</label><input id="coTarget" class="input" value="Eastern Rival Telecom Grid" /></div>`,
-        `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnDoCo">Authorize</button>`,
-        (dlg) => {
-          document.getElementById('btnDoCo').onclick = () => {
-            const name = document.getElementById('coName').value.trim() || 'Shadow Op';
-            const target = document.getElementById('coTarget').value.trim() || 'Foreign Rival';
-            state.covertOps.unshift({ id: 'co_' + Date.now(), name, target, risk: 19, progress: 15, status: 'Active', yield: 'High' });
-            applyFx({ treasury: -0.9, timer: { name, category: 'Covert', turns: 3, total: 3, desc: `Target: ${target}` } }, `Covert Op Authorized: ${name}`);
-            saveState(); dlg.close(); render(); showToast('Covert op launched');
-          };
-        }
-      );
-    };
+    if (btnNewOp) btnNewOp.onclick = () => openCovertOpModal('');
     document.querySelectorAll('[data-co-act]').forEach(b => {
       b.onclick = () => {
         const op = state.covertOps.find(x => x.id === b.dataset.coId);
@@ -4675,13 +5090,7 @@
       };
     });
     document.querySelectorAll('[data-mil]').forEach(b => {
-      b.onclick = () => {
-        const k = b.dataset.mil;
-        if (k === 'strike') applyFx({ treasury: -2.4, defcon: -1, tension: 18, approval: 2, timer: { name: 'Surgical Strike Package', category: 'Military', turns: 2, total: 2, desc: 'Precision air/missile sortie.' } }, 'Launched Surgical Strike');
-        else if (k === 'blockade') applyFx({ treasury: -1.8, tension: 14, timer: { name: 'Naval Blockade Enforcement', category: 'Military', turns: 4, total: 4, desc: 'Sea-route interdiction zone.' } }, 'Imposed Naval Blockade');
-        else applyFx({ leaderRel: -4, tension: 6, approval: 1 }, 'Embassy Sanctions Activated');
-        saveState(); render(); showToast('Military directive issued!');
-      };
+      b.onclick = () => openMilitaryModal(b.dataset.mil);
     });
   }
 
