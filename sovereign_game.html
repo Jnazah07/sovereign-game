@@ -325,6 +325,28 @@
     justify-content: center;
     line-height: 1;
   }
+  .tab-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 6px rgba(239, 68, 68, 0.9);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .bnav-btn { position: relative; }
+  .bnav-dot {
+    position: absolute;
+    top: 7px;
+    right: calc(50% - 16px);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ef4444;
+    border: 1.5px solid #0b0c0e;
+    box-shadow: 0 0 7px rgba(239, 68, 68, 0.95);
+    pointer-events: none;
+  }
 
   /* ========== MAIN SCROLL AREA ========== */
   .main-scroll {
@@ -1650,7 +1672,7 @@
         </button>
         <button type="button" class="top-tab" role="tab" data-view="briefings" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>
-          Briefings
+          Briefings <span class="tab-dot hidden" id="dotBriefings"></span>
         </button>
         <button type="button" class="top-tab hidden" id="tabOpposition" role="tab" data-view="opposition" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 8h14M5 8l-2 6a2 2 0 0 0 4 0L5 8zm14 0l-2 6a2 2 0 0 0 4 0l-2-6z"/></svg>
@@ -1674,14 +1696,17 @@
     <!-- ================= BOTTOM NAVIGATION ================= -->
     <nav class="bottom-nav" role="tablist" aria-label="Secondary sections">
       <button type="button" class="bnav-btn" role="tab" data-view="home" aria-selected="true">
+        <span class="bnav-dot hidden" id="dotHome"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
         Home
       </button>
       <button type="button" class="bnav-btn" role="tab" data-view="cabinet" aria-selected="false">
+        <span class="bnav-dot hidden" id="dotCabinet"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         Cabinet
       </button>
       <button type="button" class="bnav-btn" role="tab" data-view="bills" aria-selected="false">
+        <span class="bnav-dot hidden" id="dotBills"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg>
         Bills
       </button>
@@ -1690,6 +1715,7 @@
         World
       </button>
       <button type="button" class="bnav-btn" role="tab" data-view="intel" aria-selected="false">
+        <span class="bnav-dot hidden" id="dotIntel"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
         Intel
       </button>
@@ -3714,6 +3740,19 @@
     });
     const tabOpp = document.getElementById('tabOpposition');
     if (tabOpp) tabOpp.classList.toggle('hidden', !/opposition/i.test(state.role || ''));
+
+    // Live red dots for new / pending events across tabs
+    const hasHomeEvent = !!state.blackSwan || (state.inTray || []).some(i => i.replyRequired && !i.replied);
+    const hasBriefEvent = (state.pmq && !state.pmq.answered) || (state.groups || []).some(g => g.sat < 35);
+    const hasCabEvent = !!state.inquiryActive || (state.cabinet || []).some(c => c.loyalty < 45) || (state.whip && state.whip.hostile >= state.whip.ncThreshold);
+    const hasBillEvent = (state.bills || []).some(b => b.status === 'Pending');
+    const hasIntelEvent = !state.weeklyIntel || !state.weeklyIntel.answered;
+    const toggleDot = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !on); };
+    toggleDot('dotHome', hasHomeEvent);
+    toggleDot('dotBriefings', hasBriefEvent);
+    toggleDot('dotCabinet', hasCabEvent);
+    toggleDot('dotBills', hasBillEvent);
+    toggleDot('dotIntel', hasIntelEvent);
 
     const fab = document.getElementById('fabAdvance');
     const sticky = document.getElementById('stickyDirective');
