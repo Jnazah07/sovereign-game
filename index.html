@@ -4104,6 +4104,16 @@
     `;
   }
 
+  function featureDirectiveBox(key, placeholder, context, btnLabel = 'Send', forceDeptId = '') {
+    return `
+      <div class="card-inset mt-2" style="padding:7px 8px;">
+        <div class="row" style="gap:6px;">
+          <input type="text" class="input" data-fdir-input="${esc(key)}" data-fdir-ctx="${esc(context)}" ${forceDeptId ? `data-fdir-dept="${esc(forceDeptId)}"` : ''} placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" style="font-size:12px; padding:7px 9px;" />
+          <button type="button" class="btn btn-gold btn-sm" data-fdir-send="${esc(key)}" data-fdir-ctx="${esc(context)}" ${forceDeptId ? `data-fdir-dept="${esc(forceDeptId)}"` : ''} style="white-space:nowrap;">⚡ ${esc(btnLabel)}</button>
+        </div>
+      </div>`;
+  }
+
   function renderDepts() {
     if (isOppositionMode()) {
       ensureOppositionState();
@@ -4119,7 +4129,8 @@
         </div>
         <div class="card card-gold">
           <div class="card-label"><span>Opposition Counter-Policy Desk</span><span class="gold-text">Expose &amp; Undermine</span></div>
-          <div class="text-xs text-dim">Each shadow minister tracks a ruling minister's vulnerability. Expose scandals or publish rival policy briefs to drop PM approval and raise Street Power.</div>
+          <div class="text-xs text-dim">Each shadow minister tracks a ruling minister's vulnerability. Expose scandals, publish rival briefs, or issue a direct order below.</div>
+          ${featureDirectiveBox('shadow_all', 'Directive to all Shadow Ministries…', `SHADOW CABINET DIRECTIVE (${state.countryName}, ${state.party})`, 'Order')}
         </div>
         ${o.shadowMinisters.map((sm, idx) => `
           <div class="card">
@@ -4133,6 +4144,7 @@
               <button type="button" class="btn btn-gold btn-sm" data-shadow-expose="${idx}">🗞 Expose Scandal</button>
               <button type="button" class="btn btn-cyan btn-sm" data-shadow-counter="${idx}">📋 Counter-Policy</button>
             </div>
+            ${featureDirectiveBox(`sm_${idx}`, `Directive for Shadow ${sm.ministry}…`, `SHADOW MINISTRY DIRECTIVE (${sm.ministry} vs ${sm.rival}, ${state.countryName})`, 'Send')}
           </div>`).join('')}
       `;
     }
@@ -4217,6 +4229,7 @@
                   </span>
                 </button>`).join('')}
             </div>
+            ${featureDirectiveBox(`dept_${d.id}`, `Directive for ${d.name}…`, `${d.name} DIRECTIVE (${d.minister}, ${state.countryName})`, 'Order', d.id)}
           </div>`;
       }).join('')}
     `;
@@ -4372,6 +4385,7 @@
               <div class="bar-track mb-2"><div class="bar-fill bar-emerald" style="width:${n.level}%"></div></div>
               <button type="button" class="btn btn-gold btn-sm" data-net-upgrade="${idx}">Expand (+12%) · ${state.currency}${n.cost}B</button>
             </div>`).join('')}
+          ${featureDirectiveBox('opp_net', 'Network / mobilization directive (e.g. build encrypted radios)…', `OPPOSITION NETWORK DIRECTIVE (${state.countryName}, ${state.party})`, 'Order')}
         </div>
       `;
     }
@@ -4403,6 +4417,7 @@
               <button type="button" class="btn btn-sm" data-cancel-timer="${t.id}">Abort</button>
             </div>
           </div>`).join('') || '<div class="text-xs text-dim">No active timers. Launch operations from Depts, Intel, or Weapons below.</div>'}
+        ${featureDirectiveBox('rnd_ops', 'R&D / active operations directive…', `R&D & OPERATIONS DIRECTIVE (${state.countryName})`, 'Order')}
       </div>
 
       <div class="card">
@@ -4422,6 +4437,7 @@
               </div>
             </div>
           </div>`).join('')}
+        ${featureDirectiveBox('rnd_weapons', 'Weapons R&D directive (e.g. hypersonic drone swarm)…', `WEAPONS DEVELOPMENT DIRECTIVE (${state.countryName})`, 'Order')}
       </div>
 
       <div class="card card-gold">
@@ -4446,6 +4462,7 @@
               </div>
             </div>`;
         }).join('')}
+        ${featureDirectiveBox('rnd_races', 'Space / Arms / Tech race directive…', `GLOBAL RACES DIRECTIVE (${state.countryName})`, 'Order')}
       </div>
     `;
   }
@@ -4518,6 +4535,7 @@
               </button>`;
           }).join('')}
         </div>
+        ${featureDirectiveBox('briefings_groups', 'Directive on protest groups, unions, press or PMQs…', `BRIEFINGS / MEDIA / GROUPS DIRECTIVE (${state.countryName})`, 'Order')}
       </div>
 
       <div class="card">
@@ -4557,6 +4575,7 @@
             <button type="button" class="btn btn-gold btn-sm" data-opp-mil="promise">🛡 Promise Defense Budget</button>
             <button type="button" class="btn btn-sm" data-opp-mil="leak">📡 Leak Security Failure</button>
           </div>
+          ${featureDirectiveBox('opp_factions', 'Directive to factions, lawyers or backchannel generals…', `OPPOSITION FACTIONS & MILITARY DIRECTIVE (${state.countryName}, ${state.party})`, 'Order')}
         </div>
         ${factions.map(f => `
           <div class="card">
@@ -4591,6 +4610,7 @@
           <div class="kpi-mini"><div class="kpi-mini-label">Intellect</div><div class="kpi-mini-val">${tr.intellect}/10</div></div>
           <div class="kpi-mini"><div class="kpi-mini-label">Integrity</div><div class="kpi-mini-val ${tr.integrity<4?'text-red':'text-emerald'}">${tr.integrity}/10</div></div>
         </div>
+        ${featureDirectiveBox('cabinet_whip', 'Cabinet / reshuffle / Chief Whip directive…', `CABINET & LOYALTY DIRECTIVE (${state.countryName})`, 'Order')}
       </div>
 
       <div class="card ${ncDanger ? 'card-red' : 'card-gold'}" id="chiefWhipCard">
@@ -4887,6 +4907,7 @@
               </div>
             </div>`;
         }).join('')}
+        ${featureDirectiveBox('bills_budget', 'Budget, tax, excise or legislation directive…', `BUDGET, TAX & LEGISLATION DIRECTIVE (${state.countryName})`, 'Order')}
       </div>
     `;
   }
@@ -4931,6 +4952,7 @@
           <button type="button" class="btn ${armsAllowed ? 'btn-red' : ''} btn-sm btn-block mt-2" data-opp-foreign="arms" ${armsAllowed ? '' : 'disabled'}>
             ${armsAllowed ? '🔫 Request Arms / Proxy Backing' : '🔒 Arms / Proxy Backing (Locked in ' + esc(arch.label) + ')'}
           </button>
+          ${featureDirectiveBox('opp_foreign', 'Foreign backchannel / regime change directive…', `OPPOSITION FOREIGN REGIME CHANGE DIRECTIVE (${state.countryName}, ${state.party})`, 'Order')}
         </div>
         ${(o.foreignDebt || []).length ? `
           <div class="card card-red">
@@ -5060,6 +5082,7 @@
             </div>`;
         }).join('')}
         </div>
+        ${featureDirectiveBox('world_diplo', 'Foreign policy, treaty, trade, visa or sanctions directive…', `FOREIGN POLICY & DIPLOMACY DIRECTIVE (${state.countryName})`, 'Order')}
       </div>
     `;
   }
@@ -5121,6 +5144,7 @@
             <button type="button" class="btn btn-red btn-sm" data-opp-insurgent="offensive">🔥 Joint Offensive</button>
             <button type="button" class="btn btn-sm" data-opp-insurgent="ceasefire">🤝 Tactical Ceasefire</button>
           </div>
+          ${featureDirectiveBox('opp_underground', 'Underground, leaks, plot or insurgent directive…', `OPPOSITION UNDERGROUND & LEAKS DIRECTIVE (${state.countryName}, ${state.party})`, 'Order')}
         </div>
       `;
     }
@@ -5251,6 +5275,7 @@
             <div class="text-xs text-dim mt-2">${state.stats.loyalMPs} / ${state.stats.totalSeats} Seats<br><span class="text-gold">Open Regional Swing →</span></div>
           </button>
         </div>
+        ${featureDirectiveBox('intel_campaign', 'Campaign, polling, defense or election directive…', `INTELLIGENCE / MILITARY / ELECTION DIRECTIVE (${state.countryName})`, 'Order')}
       </div>
     `;
   }
@@ -8311,6 +8336,28 @@
         saveState(); render();
       };
     });
+    // Universal inline directive handler for every department & feature card
+    const sendFeatureDirective = (key, ctx, deptId) => {
+      const inp = document.querySelector(`[data-fdir-input="${key}"]`);
+      const txt = inp ? inp.value.trim() : '';
+      if (!txt) { showToast('Type a directive first.'); return; }
+      inp.value = '';
+      currentView = 'chat';
+      render();
+      executeDirective(`${ctx}: ${txt}`, deptId || null);
+    };
+    document.querySelectorAll('[data-fdir-send]').forEach(btn => {
+      btn.onclick = () => sendFeatureDirective(btn.dataset.fdirSend, btn.dataset.fdirCtx || 'DIRECTIVE', btn.dataset.fdirDept || '');
+    });
+    document.querySelectorAll('[data-fdir-input]').forEach(inp => {
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          sendFeatureDirective(inp.dataset.fdirInput, inp.dataset.fdirCtx || 'DIRECTIVE', inp.dataset.fdirDept || '');
+        }
+      });
+    });
+
     const btnOppDir = document.getElementById('btnOppDirectiveSend');
     if (btnOppDir) btnOppDir.onclick = () => {
       const inp = document.getElementById('oppDirectiveInput');
