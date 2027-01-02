@@ -733,7 +733,7 @@
     text-align: left;
     padding: 9px 10px;
     border-radius: 9px;
-    background: rgba(255,255,255,0.025);
+    background: rgba(255,255,255,0.012);
     border: 1px solid var(--border);
     color: var(--text);
     font-size: 12px;
@@ -822,7 +822,7 @@
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     align-items: center;
-    padding: 0 6px;
+    padding: 0 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
     z-index: 60;
   }
   @media (min-width: 520px) {
@@ -1793,7 +1793,7 @@
 
   /* ==================== BLOOD 0.0.30 WEBASSEMBLY KERNEL ==================== */
   // Compiled from /home/antigravity/sovereign-blood/lib.blood (1.4 KB, zero-GC)
-  const BLOOD_WASM_B64 = "AGFzbQEAAAABMQhgAABgAAF/YAJ/fwBgA39/fwF/YAJ/fwF/YAF/AX9gBH9/f38Bf2AGf39/f39/AX8DGBcAAQIDAwQEBQQBBAQFAwMFBAQEAwYGBwQFAXABAQEFAwEAEQYJAX8BQYCAwAALB9oEFwZtZW1vcnkCABFfX3dhc21fY2FsbF9jdG9ycwAAFV9fYmxvb2RfbGFzdF90cmFwX3B0cgABGHNvdmVyZWlnbl9hcHBseV9hcHByb3ZhbAADF3NvdmVyZWlnbl9jYW5fcGFzc19iaWxsAAQWc292ZXJlaWduX2NsYW1wX2RlZmNvbgAFF3NvdmVyZWlnbl9jcmVkaXRfZnJvemVuAAYUc292ZXJlaWduX2RlYnRfZ3JhZGUABxlzb3ZlcmVpZ25fZWxlY3Rpb25fcmVzdWx0AAgYc292ZXJlaWduX2VuZ2luZV92ZXJzaW9uAAkic292ZXJlaWduX2xvYW5faW50ZXJlc3RfaHVuZHJlZHRocwAKH3NvdmVyZWlnbl9tYW5pZmVzdG9fY3JlZGliaWxpdHkACxhzb3ZlcmVpZ25fbWFuaWZlc3RvX2xvYWQADBhzb3ZlcmVpZ25fbmV4dF9sb3lhbF9tcHMADRNzb3ZlcmVpZ25fbmV4dF9wb2xsAA4Xc292ZXJlaWduX3Byb3Rlc3RfYWxlcnQADxNzb3ZlcmVpZ25fcmFjZV9sZWFkABAYc292ZXJlaWduX3JlYmVsbGlvbl9yaXNrABEYc292ZXJlaWduX3JlcXVpcmVkX3NlYXRzABIfc292ZXJlaWduX3NlY3Rvcl9yZXZfaHVuZHJlZHRocwATHnNvdmVyZWlnbl90ZXJyaXRvcnlfcmV2X3RlbnRocwAUGnNvdmVyZWlnbl90ZXJyaXRvcnlfdW5yZXN0ABUSc292ZXJlaWduX3dhcl9zdGVwABYKiBAXAgALBwBBgIDAAAsxAEEAQQE2AoCAQEEAIAE2AoSAQEEAIAA2AoiAQEEAQQA2AoyAQEEAQQI2ApCAQAAAC70BAQF+AkACQAJAAkAgAUF/Sg0AAkACQCACDgMAAgECCyABrELBAH4iA0IgiKcgA6ciAUEfdUcNAkEAQQAgAWtB5ABuayEBDAELIAGsQocBfiIDQiCIpyADpyIBQR91Rw0CQQBBACABa0HkAG5rIQELIAFBAEggACABaiIBIABIRw0CIAFB4wAgAUHjAEgbIgFBBSABQQVKGw8LQcH6qsUFQQsQAgALQcH6qsUFQRQQAgALQcH6qsUFQRoQAgALYwEBfgJAIAFBAU4NAEEADwsCQCAArELkAH4iA0IgiKcgA6ciAEEfdUYNAEGGqZ2bAUEHEAIACwJAIAGsIAKsfiIDQiCIpyADpyIBQR91Rw0AIAAgAU4PC0GGqZ2bAUEKEAIACzYAAkAgAUEASCAAIAFqIgEgAEhGDQBB6pHOtgJBARACAAsgAUEFIAFBBUgbIgFBASABQQFKGwsPACAAQb8MSiABQYd+SHILMQEBf0EEIQECQCAAQdkASg0AQQMhASAAQdEASg0AQQIgAEE7SiAAQccAShshAQsgAQuOAQEBfgJAIAFBAU4NAEEADwsCQCAAQYCAgIAEakEATg0AQbTL59cDQQcQAgALAkAgAEEBdCABSA0AQQIPCwJAIACsQuQAfiICQiCIpyACpyIAQR91Rg0AQbTL59cDQQ4QAgALAkAgAaxCJn4iAkIgiKcgAqciAUEfdUcNACAAIAFODwtBtMvn1wNBERACAAsEAEEeC2YBAX4CQAJAAkAgAUUNAEHkACEBIACsQg9+IgJCIIinIAKnIgBBH3VGDQFB6J7T0QJBBRACAAtBnH8hASAArEIUfiICQiCIpyACpyIAQR91Rw0BCyAAIAFtDwtB6J7T0QJBCxACAAuIAQEBfwJAAkACQCAAQQAgAEEAShsiAEGAgICABGpBf0wNACABQQBIIABBBW4iAiABaiIAIAJIRw0BIABBAEpB3AAgAGsiAEHcAEhHDQIgAEHiACAAQeIASBsiAEEqIABBKkobDwtB3rXlswNBChACAAtB3rXlswNBCBACAAtB3rXlswNBEBACAAsRAEECIABBxQBKIABBiwFKGwtLAAJAQQFBf0EAIAJBKkgbIAJBNUobIgJBAEggACACaiICIABIRg0AQYH2kYYBQREQAgALIAFBBW0iACACIAEgAiABSBsgAiAASBsLqgEBAX4CQAJAAkACQCAArEIHfiIDQiCIpyADpyIAQR91Rw0AIAGsQgN+IgNCIIinIAOnIgFBH3VHDQEgAUEASCAAIAFqIgEgAEhHDQIgAkEASCABQQptIgEgAmoiACABSEcNAyAAQdoAIABB2gBIGyIAQQogAEEKShsPC0G9xp+PBkEEEAIAC0G9xp+PBkEHEAIAC0G9xp+PBkEDEAIAC0G9xp+PBkEBEAIACwcAIABBI0gLIwACQCABQQBKIAAgAWsiASAASEYNAEH0/KEPQQAQAgALIAELUwEBfgJAIAFBAU4NAEEADwsCQCAArELkAH4iAkIgiKcgAqciAEEfdUcNACAAIAFtIgFB5AAgAUHkAEgbIgFBACABQQBKGw8LQZml/bMCQQcQAgALVwEBfgJAIABBAU4NAEEADwsCQCAArCABrH4iAkIgiKcgAqciAEEfdUYNAEGh658mQQcQAgALAkAgAEHjAGoiASAASA0AIAFB5ABtDwtBoeufJkEGEAIAC24BAX4CQAJAIACsQhJ+IgNCIIinIAOnIgBBH3VHDQAgAKwgAax+IgNCIIinIAOnIgBBH3VHDQEgAEHQD20hAAJAIAJFDQAgAEH9AGxB5ABtIQALIAAPC0G48MLWBkEDEAIAC0G48MLWBkECEAIAC/MBAQF+AkACQAJAAkACQCADrELGAH4iBEIgiKcgBKciA0EfdUcNACADQZx/bSEDIACsQgt+IgRCIIinIASnIgBBH3VHDQEgAKwgAax+IgRCIIinIASnIgBBH3VHDQIgAKwgAqx+IgRCIIinIASnIgBBH3VHDQMgAKwgA0EfdSADcSIDQbp/IANBun9KG0HkAGqsfiIEQiCIpyAEpyIDQR91Rw0EQQAgA0HAqKUEbSADQcHX2ntIGw8LQbePveEBQQQQAgALQbePveEBQREQAgALQbePveEBQRAQAgALQbePveEBQQ8QAgALQbePveEBQQ4QAgALnAEAAkACQAJAQQRBfUEAIAFBDEgbIAFBHEobIgFBAEggACABaiIBIABIRw0AQQJBfyACQShIGyIAQQBIIAEgAGoiACABSEcNAUF/QQEgAxsiAUEASCAAIAFqIgEgAEhHDQIgAUHkACABQeQASBsiAUEAIAFBAEobDwtBueTDkgdBHRACAAtBueTDkgdBHBACAAtBueTDkgdBGxACAAvCAQACQAJAAkACQCADQYCAgIAEakF/TA0AIARBAEggAkEAR0ECdEETQQ4gAUELShtqIANBAXQiA0EIIANBCEgbIgNBACADQQBKG2oiAiAEaiIDIAJIRw0BIANBAEggACADaiIDIABIRw0CIAVBAEogAyAFayIEIANIRw0DIARB5AAgBEHkAEgbIgNBACADQQBKGw8LQbGclKgEQRAQAgALQbGclKgEQRYQAgALQbGclKgEQSEQAgALQbGclKgEQSAQAgAL";
+  const BLOOD_WASM_B64 = "AGFzbQEAAAABMQhgAABgAAF/YAJ/fwBgA39/fwF/YAJ/fwF/YAF/AX9gBH9/f38Bf2AGf39/f39/AX8DGBcAAQIDAwQEBQQBBAQFAwMFBAQEAwYGBwQFAXABAQEFAwEAEQYJAX8BQYCAwAALB9oEFwZtZW1vcnkCABFfX3dhc21fY2FsbF9jdG9ycwAAFV9fYmxvb2RfbGFzdF90cmFwX3B0cgABGHNvdmVyZWlnbl9hcHBseV9hcHByb3ZhbAADF3NvdmVyZWlnbl9jYW5fcGFzc19iaWxsAAQWc292ZXJlaWduX2NsYW1wX2RlZmNvbgAFF3NvdmVyZWlnbl9jcmVkaXRfZnJvemVuAAYUc292ZXJlaWduX2RlYnRfZ3JhZGUABxlzb3ZlcmVpZ25fZWxlY3Rpb25fcmVzdWx0AAgYc292ZXJlaWduX2VuZ2luZV92ZXJzaW9uAAkic292ZXJlaWduX2xvYW5faW50ZXJlc3RfaHVuZHJlZHRocwAKH3NvdmVyZWlnbl9tYW5pZmVzdG9fY3JlZGliaWxpdHkACxhzb3ZlcmVpZ25fbWFuaWZlc3RvX2xvYWQADBhzb3ZlcmVpZ25fbmV4dF9sb3lhbF9tcHMADRNzb3ZlcmVpZ25fbmV4dF9wb2xsAA4Xc292ZXJlaWduX3Byb3Rlc3RfYWxlcnQADxNzb3ZlcmVpZ25fcmFjZV9sZWFkABAYc292ZXJlaWduX3JlYmVsbGlvbl9yaXNrABEYc292ZXJlaWduX3JlcXVpcmVkX3NlYXRzABIfc292ZXJlaWduX3NlY3Rvcl9yZXZfaHVuZHJlZHRocwATHnNvdmVyZWlnbl90ZXJyaXRvcnlfcmV2X3RlbnRocwAUGnNvdmVyZWlnbl90ZXJyaXRvcnlfdW5yZXN0ABUSc292ZXJlaWduX3dhcl9zdGVwABYKjBAXAgALBwBBgIDAAAsxAEEAQQE2AoCAQEEAIAE2AoSAQEEAIAA2AoiAQEEAQQA2AoyAQEEAQQI2ApCAQAAAC70BAQF+AkACQAJAAkAgAUF/Sg0AAkACQCACDgMAAgECCyABrELBAH4iA0IgiKcgA6ciAUEfdUcNAkEAQQAgAWtB5ABuayEBDAELIAGsQocBfiIDQiCIpyADpyIBQR91Rw0CQQBBACABa0HkAG5rIQELIAFBAEggACABaiIBIABIRw0CIAFB4wAgAUHjAEgbIgFBBSABQQVKGw8LQcH6qsUFQQsQAgALQcH6qsUFQRQQAgALQcH6qsUFQRoQAgALYwEBfgJAIAFBAU4NAEEADwsCQCAArELkAH4iA0IgiKcgA6ciAEEfdUYNAEGGqZ2bAUEHEAIACwJAIAGsIAKsfiIDQiCIpyADpyIBQR91Rw0AIAAgAU4PC0GGqZ2bAUEKEAIACzYAAkAgAUEASCAAIAFqIgEgAEhGDQBB6pHOtgJBARACAAsgAUEFIAFBBUgbIgFBASABQQFKGwsPACAAQb8MSiABQYd+SHILMQEBf0EEIQECQCAAQdkASg0AQQMhASAAQdEASg0AQQIgAEE7SiAAQccAShshAQsgAQuOAQEBfgJAIAFBAU4NAEEADwsCQCAAQYCAgIAEakEATg0AQbTL59cDQQcQAgALAkAgAEEBdCABSA0AQQIPCwJAIACsQuQAfiICQiCIpyACpyIAQR91Rg0AQbTL59cDQQ4QAgALAkAgAaxCJn4iAkIgiKcgAqciAUEfdUcNACAAIAFODwtBtMvn1wNBERACAAsEAEEeC2YBAX4CQAJAAkAgAUUNAEHkACEBIACsQg9+IgJCIIinIAKnIgBBH3VGDQFB6J7T0QJBBRACAAtBnH8hASAArEIUfiICQiCIpyACpyIAQR91Rw0BCyAAIAFtDwtB6J7T0QJBCxACAAuIAQEBfwJAAkACQCAAQQAgAEEAShsiAEGAgICABGpBf0wNACABQQBIIABBBW4iAiABaiIAIAJIRw0BIABBAEpB3AAgAGsiAEHcAEhHDQIgAEHiACAAQeIASBsiAEEqIABBKkobDwtB3rXlswNBChACAAtB3rXlswNBCBACAAtB3rXlswNBEBACAAsRAEECIABBxQBKIABBiwFKGwtLAAJAQQFBf0EAIAJBKkgbIAJBNUobIgJBAEggACACaiICIABIRg0AQYH2kYYBQREQAgALIAFBBW0iACACIAEgAiABSBsgAiAASBsLqgEBAX4CQAJAAkACQCAArEIHfiIDQiCIpyADpyIAQR91Rw0AIAGsQgN+IgNCIIinIAOnIgFBH3VHDQEgAUEASCAAIAFqIgEgAEhHDQIgAkEASCABQQptIgEgAmoiACABSEcNAyAAQdoAIABB2gBIGyIAQQogAEEKShsPC0G9xp+PBkEEEAIAC0G9xp+PBkEHEAIAC0G9xp+PBkEDEAIAC0G9xp+PBkEBEAIACwcAIABBI0gLIwACQCABQQBKIAAgAWsiASAASEYNAEH0/KEPQQAQAgALIAELUwEBfgJAIAFBAU4NAEEADwsCQCAArELkAH4iAkIgiKcgAqciAEEfdUcNACAAIAFtIgFB5AAgAUHkAEgbIgFBACABQQBKGw8LQZml/bMCQQcQAgALVwEBfgJAIABBAU4NAEEADwsCQCAArCABrH4iAkIgiKcgAqciAEEfdUYNAEGh658mQQcQAgALAkAgAEHjAGoiASAASA0AIAFB5ABtDwtBoeufJkEGEAIAC24BAX4CQAJAIACsQhJ+IgNCIIinIAOnIgBBH3VHDQAgAKwgAax+IgNCIIinIAOnIgBBH3VHDQEgAEHQD20hAAJAIAJFDQAgAEH9AGxB5ABtIQALIAAPC0G48MLWBkEDEAIAC0G48MLWBkECEAIAC/cBAQF+AkACQAJAAkACQCADrELGAH4iBEIgiKcgBKciA0EfdUcNACADQZx/bSEDIACsQgt+IgRCIIinIASnIgBBH3VHDQEgAKwgAax+IgRCIIinIASnIgBBH3VHDQIgAqwgA0EfdSADcSIDQbp/IANBun9KG0HkAGqsfiIEQiCIpyAEpyIDQR91Rw0DIABB5ABtrCADQeQAbax+IgRCIIinIASnIgNBH3VHDQRBACADQYQHbSADQf14SBsPC0G3j73hAUEEEAIAC0G3j73hAUEQEAIAC0G3j73hAUEPEAIAC0G3j73hAUEXEAIAC0G3j73hAUEdEAIAC5wBAAJAAkACQEEEQX1BACABQQxIGyABQRxKGyIBQQBIIAAgAWoiASAASEcNAEECQX8gAkEoSBsiAEEASCABIABqIgAgAUhHDQFBf0EBIAMbIgFBAEggACABaiIBIABIRw0CIAFB5AAgAUHkAEgbIgFBACABQQBKGw8LQbnkw5IHQR0QAgALQbnkw5IHQRwQAgALQbnkw5IHQRsQAgALwgEAAkACQAJAAkAgA0GAgICABGpBf0wNACAEQQBIIAJBAEdBAnRBE0EOIAFBC0obaiADQQF0IgNBCCADQQhIGyIDQQAgA0EAShtqIgIgBGoiAyACSEcNASADQQBIIAAgA2oiAyAASEcNAiAFQQBKIAMgBWsiBCADSEcNAyAEQeQAIARB5ABIGyIDQQAgA0EAShsPC0GxnJSoBEEQEAIAC0GxnJSoBEEWEAIAC0GxnJSoBEEhEAIAC0GxnJSoBEEgEAIACw==";
   let bloodEngine = null;
   try {
     const raw = atob(BLOOD_WASM_B64);
@@ -2147,7 +2147,21 @@
     GR: { treasury:['Ministry of Finance','Nikos Papadopoulos'], defense:['Ministry of Defence','Gen. Kostas Georgiou'], health:['Ministry of Health','Dr. Maria Nikolaou'], home:['Citizen Protection','Dimitris Petrou'], foreign:['MFA (Foreign Affairs)','Eleni Stavrou'], ai_cyber:['Digital Governance','Dr. Andreas Vlachos'], transport:['Shipping & Transport','Petros Karamanlis'], business:['Development & Trade','VACANT'] },
     DE: { treasury:['BMF (Finance)','Stefan Weber'], defense:['BMVg (Defence)','Gen. Thomas Müller'], health:['BMG (Health)','Dr. Anna Schmidt'], home:['BMI (Interior)','Markus Becker'], foreign:['Auswärtiges Amt','Katrin Hoffmann'], ai_cyber:['BMDV · Digital & AI','Dr. Lukas Schäfer'], transport:['Verkehr & Infra.','Julia Wagner'], business:['BMWK (Economy)','VACANT'] },
     IN: { treasury:['Ministry of Finance','Vikram Malhotra'], defense:['Ministry of Defence','Gen. Arjun Nair'], health:['Health & Family Welfare','Dr. Priya Sharma'], home:['Ministry of Home Affairs','Rajesh Verma'], foreign:['External Affairs (MEA)','Ananya Iyer'], ai_cyber:['MeitY · AI & Cyber','Dr. Rohan Kulkarni'], transport:['Road & Rail Transport','Sanjay Patel'], business:['Commerce & Industry','VACANT'] },
-    BR: { treasury:['Ministério da Fazenda','Paulo Henrique'], defense:['Ministério da Defesa','Gen. Marcos Oliveira'], health:['Ministério da Saúde','Dr. Fernanda Costa'], home:['Justiça e Segurança','Rafael Santos'], foreign:['Itamaraty (Foreign)','Camila Almeida'], ai_cyber:['Ciência e Inovação','Dr. Gustavo Lima'], transport:['Transportes & Portos','Lucas Ferreira'], business:['Desenvolvimento & Ind.','VACANT'] }
+    BR: { treasury:['Ministério da Fazenda','Paulo Henrique'], defense:['Ministério da Defesa','Gen. Marcos Oliveira'], health:['Ministério da Saúde','Dr. Fernanda Costa'], home:['Justiça e Segurança','Rafael Santos'], foreign:['Itamaraty (Foreign)','Camila Almeida'], ai_cyber:['Ciência e Inovação','Dr. Gustavo Lima'], transport:['Transportes & Portos','Lucas Ferreira'], business:['Desenvolvimento & Ind.','VACANT'] },
+    KR: { treasury:['MOEF (Economy & Finance)','Choi Sang-mok'], defense:['MND (National Defense)','Gen. Kim Yong-hyun'], health:['MOHW (Health & Welfare)','Dr. Cho Kyoo-hong'], home:['MOIS (Interior & Safety)','Lee Sang-min'], foreign:['MOFA (Foreign Affairs)','Cho Tae-yul'], ai_cyber:['MSIT · AI & ICT','Dr. Yoo Sang-im'], transport:['MOLIT (Transport)','Park Sang-woo'], business:['MOTIE (Trade & Industry)','VACANT'] },
+    KP: { treasury:['Ministry of Finance','Ko Jong-bom'], defense:['Ministry of Defense','Gen. No Kwang-chol'], health:['Ministry of Public Health','Dr. Choe Kyong-chol'], home:['Social Security Ministry','Ri Thae-sop'], foreign:['Foreign Ministry (MFA)','Choe Son-hui'], ai_cyber:['State Science & Tech','Dr. Kim Sung-bin'], transport:['Land & Marine Transport','Pak Hun'], business:['External Economic Rel.','VACANT'] },
+    ID: { treasury:['Ministry of Finance','Sri Mulyani'], defense:['Ministry of Defense','Lt. Gen. Sjafrie Sjamsoeddin'], health:['Ministry of Health','Dr. Budi Gunadi'], home:['Ministry of Home Affairs','Tito Karnavian'], foreign:['Kemlu (Foreign Affairs)','Sugiono'], ai_cyber:['Komdigi · Digital & AI','Dr. Meutya Hafid'], transport:['Ministry of Transport','Dudy Purwagandhi'], business:['Ministry of Trade','VACANT'] },
+    MY: { treasury:['MOF (Finance Malaysia)','Amir Hamzah'], defense:['MINDEF (Defense)','Gen. Khaled Nordin'], health:['MOH (Health Malaysia)','Dr. Dzulkefly Ahmad'], home:['KDN (Home Affairs)','Saifuddin Nasution'], foreign:['Wisma Putra (Foreign)','Mohamad Hasan'], ai_cyber:['Ministry of Digital','Dr. Gobind Singh'], transport:['MOT (Transport)','Anthony Loke'], business:['MITI (Trade & Industry)','VACANT'] },
+    SG: { treasury:['MOF (Finance)','Lawrence Wong'], defense:['MINDEF (Defense)','Ng Eng Hen'], health:['MOH (Health)','Dr. Ong Ye Kung'], home:['MHA (Home Affairs)','K. Shanmugam'], foreign:['MFA (Foreign Affairs)','Vivian Balakrishnan'], ai_cyber:['MDDI · Digital & Cyber','Dr. Josephine Teo'], transport:['MOT (Transport)','Chee Hong Tat'], business:['MTI (Trade & Industry)','VACANT'] },
+    CL: { treasury:['Ministerio de Hacienda','Mario Marcel'], defense:['Ministerio de Defensa','Maya Fernández'], health:['Ministerio de Salud','Dr. Ximena Aguilera'], home:['Interior y Seguridad','Carolina Tohá'], foreign:['Cancillería (Foreign)','Alberto van Klaveren'], ai_cyber:['Ciencia y Tecnología','Dr. Aisén Etcheverry'], transport:['Transportes y Telecom.','Juan Carlos Muñoz'], business:['Economía y Fomento','VACANT'] },
+    VE: { treasury:['Ministerio de Finanzas','Delcy Rodríguez'], defense:['Ministerio de Defensa','Gen. Vladimir Padrino'], health:['Ministerio de Salud','Dr. Magaly Gutiérrez'], home:['Interior y Justicia','Diosdado Cabello'], foreign:['Cancillería (Foreign)','Yván Gil'], ai_cyber:['Ciencia y Tecnología','Dr. Gabriela Jiménez'], transport:['Ministerio de Transporte','Ramón Velásquez'], business:['Comercio y Producción','VACANT'] },
+    CO: { treasury:['Ministerio de Hacienda','Diego Guevara'], defense:['Ministerio de Defensa','Gen. Iván Velásquez'], health:['Ministerio de Salud','Dr. Guillermo Jaramillo'], home:['Ministerio del Interior','Juan Fernando Cristo'], foreign:['Cancillería (Foreign)','Luis Gilberto Murillo'], ai_cyber:['MinTIC · Digital & AI','Dr. Mauricio Lizcano'], transport:['Ministerio de Transporte','María Constanza García'], business:['Comercio e Industria','VACANT'] },
+    KZ: { treasury:['Ministry of Finance','Madi Takiyev'], defense:['Ministry of Defense','Gen. Ruslan Zhaksylykov'], health:['Ministry of Healthcare','Dr. Akmaral Alnazarova'], home:['Ministry of Internal Aff.','Yerzhan Sadenov'], foreign:['MFA Kazakhstan','Murat Nurtleu'], ai_cyber:['Digital Dev. & Aerospace','Dr. Zhaslan Madiyev'], transport:['Ministry of Transport','Marat Karabayev'], business:['Trade & Integration','VACANT'] },
+    UZ: { treasury:['Economy & Finance','Jamshid Kuchkarov'], defense:['Ministry of Defense','Gen. Shukhrat Kholmukhamedov'], health:['Ministry of Health','Dr. Asilbek Khudayarov'], home:['Ministry of Internal Aff.','Pulat Bobojonov'], foreign:['MFA Uzbekistan','Bakhtiyor Saidov'], ai_cyber:['Digital Technologies','Dr. Sherzod Shermatov'], transport:['Ministry of Transport','Ilkhom Makhkamov'], business:['Investment & Trade','VACANT'] },
+    BY: { treasury:['Ministry of Finance','Yuri Seliverstov'], defense:['Ministry of Defense','Gen. Viktor Khrenin'], health:['Ministry of Health','Dr. Alexander Khodjayev'], home:['Ministry of Internal Aff.','Ivan Kubrakov'], foreign:['MFA Belarus','Maxim Ryzhenkov'], ai_cyber:['Comms & Informatization','Dr. Konstantin Shulgan'], transport:['Transport & Comms','Alexei Lyakhnovich'], business:['Economy & Industry','VACANT'] },
+    GE: { treasury:['Ministry of Finance','Lasha Khutsishvili'], defense:['Ministry of Defense','Irakli Chikovani'], health:['Ministry of Health','Dr. Mikheil Sarjveladze'], home:['Internal Affairs (MIA)','Vakhtang Gomelauri'], foreign:['MFA Georgia','Maka Botchorishvili'], ai_cyber:['Innovation & Digital','Dr. Irakli Nadareishvili'], transport:['Economy & Infrastructure','Levan Davitashvili'], business:['Economy & Sustain. Dev.','VACANT'] },
+    AM: { treasury:['Ministry of Finance','Vahe Hovhannisyan'], defense:['Ministry of Defense','Suren Papikyan'], health:['Ministry of Health','Dr. Anahit Avanesyan'], home:['Internal Affairs (MIA)','Arpine Sargsyan'], foreign:['MFA Armenia','Ararat Mirzoyan'], ai_cyber:['High-Tech Industry','Dr. Mkhitar Hayrapetyan'], transport:['Territorial Admin & Infra','Davit Khudatyan'], business:['Ministry of Economy','VACANT'] },
+    AZ: { treasury:['Ministry of Finance','Sahil Babayev'], defense:['Ministry of Defense','Gen. Zakir Hasanov'], health:['Ministry of Health','Dr. Teymur Musayev'], home:['Internal Affairs (MIA)','Vilayat Eyvazov'], foreign:['MFA Azerbaijan','Jeyhun Bayramov'], ai_cyber:['Digital Dev. & Transport','Dr. Rashad Nabiyev'], transport:['Digital & Transport','Rashad Nabiyev'], business:['Ministry of Economy','VACANT'] }
   };
 
   /* ==================== DEFAULT STATE FACTORY ==================== */
@@ -2735,8 +2749,13 @@
     if (fx.poll) s.poll = clamp(Math.round(s.poll + scaleNeg(fx.poll)), 5, 95);
     if (fx.treasury) {
       s.treasury = Number((s.treasury + scaleNeg(fx.treasury)).toFixed(1));
-      if (!isOppositionMode() && s.treasury <= -35) {
-        setTimeout(() => { try { triggerGameEnding('ec_default', `Treasury crashed to ${state.currency}${s.treasury}B. Emergency lenders seized fiscal control.`); } catch (_) {} }, 50);
+      if (!isOppositionMode() && !state.sandboxMode && s.treasury <= -35 && !window._pendingDefaultEnd) {
+        window._pendingDefaultEnd = true;
+        setTimeout(() => {
+          window._pendingDefaultEnd = false;
+          if (!state || state.sandboxMode || isOppositionMode() || state.stats.treasury > -35) return;
+          try { triggerGameEnding('ec_default', `Treasury crashed to ${state.currency}${state.stats.treasury}B. Emergency lenders seized fiscal control.`); } catch (_) {}
+        }, 60);
       }
     }
     if (fx.inflation) s.inflation = Number(clamp(s.inflation + scaleBadPos(fx.inflation), 0.2, 28).toFixed(1));
@@ -2803,6 +2822,7 @@
       d.month += 3;
     }
     while (d.month >= 12) { d.month -= 12; d.year += 1; }
+    d.day = Math.min(d.day, MONTH_DAYS[d.month % 12] || 28);
     state.turn += 1;
   }
 
@@ -3188,6 +3208,14 @@
       const netCash = budgetBalance + exciseRev + sectorRev * 0.35 + terRev + loanNet + tradeBoost + (openFlights * 0.08) - warCost - (s.defcon <= 2 ? 1.2 : 0.3);
       s.treasury = Number((s.treasury + netCash).toFixed(1));
       s.debtPct = Number(clamp((s.debtPct || 58) + (allocTotal > 105 ? 0.6 : allocTotal < 95 ? -0.4 : 0) + (netCash < -2 ? 0.5 : -0.1), 15, 220).toFixed(1));
+      // Minimum Budget Floor: slashing total spending below 70% collapses public services
+      if (allocTotal < 70) {
+        const severe = allocTotal < 40;
+        s.approval = clamp(s.approval - (severe ? 8 : 4), 5, 95);
+        s.growth = Number(clamp(s.growth - (severe ? 0.8 : 0.35), -4, 9).toFixed(1));
+        s.tension = clamp(s.tension + (severe ? 6 : 3), 0, 100);
+        state.inTray.unshift({ id: 'bcol_' + Date.now(), tag: 'URGENT', cat: 'Urgent', title: `Public Services Collapse (${allocTotal}% Budget)`, meta: `Severe underfunding hit Approval, Growth & Tension`, age: 'new', ageWeeks: 0 });
+      }
 
       const ideoGrowth = (state.ideology === 'Market Capitalist' ? 0.25 : state.ideology === 'Technocratic' ? 0.2 : 0) + (ideoAllies >= 15 ? 0.08 : 0);
       const secTaxGrowth = (lowTaxCount * 0.04) - (highTaxCount * 0.06);
@@ -3231,18 +3259,18 @@
       if (lowCab) {
         state.inTray.unshift({ id: 'lk_' + Date.now(), tag: 'URGENT', cat: 'Urgent', title: `Loyalty Alert: ${lowCab.name} (${lowCab.loyalty}%)`, meta: `${lowCab.role} · Leak/coup risk rising`, age: 'new', ageWeeks: 0 });
       }
-      if (state.stats.sleaze >= 20) {
+      if (!state.sandboxMode && state.stats.sleaze >= 20) {
         state.whip.corruptionClean = false;
         triggerGameEnding('eq_impeached', `Sleaze reached ${state.stats.sleaze}/20+. Parliament passed articles of impeachment and removed you from office.`);
       } else if (state.stats.sleaze >= 7 && !state.inquiryActive) {
         state.whip.corruptionClean = false;
         state.inTray.unshift({ id: 'inq_' + Date.now(), tag: 'URGENT', cat: 'Media', title: `Corruption Inquiry Demanded (Sleaze ${state.stats.sleaze})`, meta: `Open Ethics Inquiry in Cabinet`, age: 'new', ageWeeks: 0 });
       }
-      if (state.stats.treasury <= -35) {
+      if (!state.sandboxMode && state.stats.treasury <= -35) {
         triggerGameEnding('ec_default', `Treasury crashed to ${state.currency}${state.stats.treasury}B. Emergency lenders seized fiscal control.`);
-      } else if (state.stats.inflation >= 18) {
+      } else if (!state.sandboxMode && state.stats.inflation >= 18) {
         triggerGameEnding('ec_hyper', `Inflation surged to ${state.stats.inflation}%. Nationwide strikes halted commerce.`);
-      } else if (state.stats.defcon <= 1) {
+      } else if (!state.sandboxMode && state.stats.defcon <= 1) {
         triggerGameEnding('ec_defcon1', 'Escalation reached DEFCON 1. Global diplomacy collapsed on the brink.');
       }
       if (state.whip && state.whip.hostile >= state.whip.ncThreshold) {
@@ -4041,7 +4069,10 @@
     const cab = state.cabinet.map(c => `${c.name}[${c.role}]:L${c.loyalty}/C${c.competence}`).join('; ');
     const allies = state.alliances.map(a => a.name).join(', ');
     const loans = state.loans.map(l => `${l.type} ${state.currency}${l.amount}B(${l.source})`).join('; ') || 'None';
-    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+    const utf8 = new TextEncoder().encode(JSON.stringify(state));
+    let bin = '';
+    utf8.forEach(b => { bin += String.fromCharCode(b); });
+    const b64 = btoa(bin);
     return [
       `=== SOVEREIGN SAVE SNAPSHOT ===`,
       `COUNTRY: ${esc(state.countryName)} | ROLE: ${state.role} | PARTY: ${esc(state.party)}`,
@@ -4062,7 +4093,15 @@
     try {
       const marker = '---RESTORE_CODE---';
       const payload = rawText.includes(marker) ? rawText.split(marker)[1].trim() : rawText.trim();
-      const jsonStr = payload.startsWith('{') ? payload : decodeURIComponent(escape(atob(payload)));
+      let jsonStr;
+      if (payload.startsWith('{')) {
+        jsonStr = payload;
+      } else {
+        const bin = atob(payload);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        jsonStr = new TextDecoder().decode(bytes);
+      }
       const parsed = JSON.parse(jsonStr);
       if (!parsed.stats || !parsed.depts) throw new Error('Invalid state structure');
       state = parsed;
@@ -5206,7 +5245,7 @@
     if (isOpp) {
       const yourSeats = clamp(loyal, 0, total);
       const govSeats = Math.max(0, total - yourSeats);
-      const govPct = Math.round((govSeats / total) * 100);
+      const govPct = Math.round((govSeats / Math.max(1, total)) * 100);
       return `
         <div class="card card-gold" id="assemblyCard">
           <div class="card-label">
@@ -5226,7 +5265,7 @@
         </div>`;
     }
     const opp = Math.max(0, total - loyal);
-    const loyalPct = Math.round((loyal / total) * 100);
+    const loyalPct = Math.round((loyal / Math.max(1, total)) * 100);
     const hasMaj = loyal >= needSeats;
     return `
       <div class="card card-gold" id="assemblyCard">
@@ -5335,7 +5374,7 @@
         <div class="card-label" style="align-items:center; flex-wrap:wrap; gap:6px;">
           <span>Consumables &amp; Excise Taxes (${Object.keys(state.consumableTaxes || {}).length})</span>
           <div class="row" style="gap:8px; align-items:center;">
-            <span class="badge badge-emerald" id="sinTaxRevBadge">Est. +${state.currency}${((Object.values(state.consumableTaxes || {}).reduce((a,b)=>a+Number(b),0)) * 0.025).toFixed(1)}B/turn</span>
+            <span class="badge badge-emerald" id="sinTaxRevBadge">Est. +${state.currency}${((Object.values(state.consumableTaxes || {}).reduce((a,b)=>a+Number(b),0)) * 0.012).toFixed(1)}B/turn</span>
             ${/opposition/i.test(state.role || '') ? '' : `<button type="button" class="text-gold text-xs" style="font-weight:700;" id="btnAddTaxLine">+ Add Tax</button>`}
           </div>
         </div>
@@ -6044,7 +6083,7 @@
         <button type="button" class="btn btn-gold btn-sm" id="btnCopySnapshot">📋 Copy SAVE Snapshot</button>
         <button type="button" class="btn btn-sm" id="btnImportSnapshotDlg">📥 Import Snapshot</button>
       </div>`;
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
 
     document.getElementById('setTimeStep').onchange = e => { state.settings.timeStep = e.target.value; saveState(); renderHeaderAndNav(); };
     document.getElementById('setDiff').onchange = e => { state.settings.difficulty = e.target.value; saveState(); };
@@ -6070,11 +6109,20 @@
     };
     const btnNewReset = document.getElementById('btnNewGameReset');
     if (btnNewReset) btnNewReset.onclick = () => {
-      if (!confirm('Start a brand new campaign? (Your 3 manual save slots will stay safe.)')) return;
-      deleteSavedGame();
-      setUndoSnapshot(null);
       dlg.close();
-      location.reload();
+      openActionDialog(
+        '🔄 Start Brand New Campaign?',
+        `<div class="text-xs text-dim">Your current autosave will be cleared and you will return to Setup. <strong>Your 3 manual save slots will stay safe.</strong></div>`,
+        `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-red btn-sm" id="btnConfirmResetGame">Start New Game</button>`,
+        (cDlg) => {
+          document.getElementById('btnConfirmResetGame').onclick = () => {
+            deleteSavedGame();
+            setUndoSnapshot(null);
+            cDlg.close();
+            location.reload();
+          };
+        }
+      );
     };
     dlg.querySelectorAll('[data-slot-save]').forEach(b => {
       b.onclick = () => {
@@ -6112,7 +6160,7 @@
       state = saved;
       dlg.close();
       render();
-      showToast(`Loaded ${esc(state.countryName)} (Turn ${state.turn})`);
+      showToast(`Loaded ${state.countryName} (Turn ${state.turn})`);
     };
     document.getElementById('btnDeleteSaveSet').onclick = () => {
       deleteSavedGame();
@@ -6162,7 +6210,7 @@
       body.innerHTML = `
         <div class="text-xs text-dim mb-2">Projected Seat Balance: <strong class="text-emerald">${state.stats.loyalMPs}</strong> / ${state.stats.totalSeats} Loyal MPs · Approval ${state.stats.approval}%</div>
         <div style="display:flex; gap:4px; height:14px; border-radius:6px; overflow:hidden; margin-bottom:10px;">
-          <div style="width:${Math.round((state.stats.loyalMPs/state.stats.totalSeats)*100)}%; background:#34d399;"></div>
+          <div style="width:${Math.round((state.stats.loyalMPs/Math.max(1, state.stats.totalSeats))*100)}%; background:#34d399;"></div>
           <div style="flex:1; background:#ef4444;"></div>
         </div>
         <table class="data-table">
@@ -6177,6 +6225,7 @@
         const homeCoords = WORLD_COORDS[state.countryKey] || [0, 30];
         const [hx, hy] = lonLatToSvg(homeCoords[0], homeCoords[1]);
         const allyKeys = (COUNTRIES[state.countryKey]?.allies || []).filter(k => WORLD_COORDS[k]);
+        if (!WORLD_COORDS[state.countryKey]) return '';
         ensureStrategicState();
         const arcs = allyKeys.map(ak => {
           const [ax, ay] = lonLatToSvg(WORLD_COORDS[ak][0], WORLD_COORDS[ak][1]);
@@ -6323,7 +6372,7 @@
         openMapDialog('strategic');
       };
     }
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
   }
 
   function openActionDialog(title, bodyHtml, footHtml, onMount) {
@@ -6331,7 +6380,7 @@
     document.getElementById('dlgActionTitle').textContent = title;
     document.getElementById('dlgActionBody').innerHTML = bodyHtml;
     document.getElementById('dlgActionFoot').innerHTML = footHtml;
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
     if (onMount) onMount(dlg);
   }
 
@@ -6448,7 +6497,7 @@
           if (!canUseTurnAction('modal_pact', 'New Pact')) return;
           state.alliances.push({ id: 'a_' + Date.now(), name: `${name} (${partnerKey})`, type: 'Custom Pact', status: 'Active', cohesion: 85 });
           applyFx({ treasury: selected.cost, leaderRel: 6, approval: 1 }, `Signed Pact: ${name} with ${partnerName}`);
-          state.headlines.unshift(`DIPLOMACY: ${esc(state.countryName)} signs “${name}” with ${partnerName}.`);
+          state.headlines.unshift(`DIPLOMACY: ${state.countryName} signs “${name}” with ${partnerName}.`);
           saveState(); dlg.close(); render(); showToast(`Signed ${name} with ${partnerName}!`);
         };
       }
@@ -6526,7 +6575,7 @@
             timer: { name: `${name} → ${isDom?'HOME':cKey}`, category: isDom ? 'Domestic Intel' : 'Covert', turns: selected.turns, total: selected.turns, desc: `${selected.name} against ${fullTarget}` }
           };
           applyFx(fx, `${isDom?'Domestic Intel':'Covert Op'} Authorized: ${selected.name} (${cName})`);
-          state.headlines.unshift(isDom ? `SECURITY: Domestic intelligence sweep “${name}” launched inside ${esc(state.countryName)}.` : `INTELLIGENCE: Unconfirmed covert activity reported near ${cName}.`);
+          state.headlines.unshift(isDom ? `SECURITY: Domestic intelligence sweep “${name}” launched inside ${state.countryName}.` : `INTELLIGENCE: Unconfirmed covert activity reported near ${cName}.`);
           saveState(); dlg.close(); render(); showToast(`${selected.name} launched (${cName})`);
         };
       }
@@ -6562,7 +6611,7 @@
           if (kind === 'strike') applyFx({ treasury: -2.4, defcon: -1, tension: 18, approval: 2, timer: { name: `Surgical Strike: ${cName}`, category: 'Military', turns: 2, total: 2, desc: `Precision air/missile sortie on ${cName}.` } }, `Surgical Strike on ${cName}`);
           else if (kind === 'blockade') applyFx({ treasury: -1.8, tension: 14, timer: { name: `Naval Blockade: ${cName}`, category: 'Military', turns: 4, total: 4, desc: `Sea-route interdiction against ${cName}.` } }, `Naval Blockade on ${cName}`);
           else applyFx({ treasury: -0.3, leaderRel: -4, tension: 6, approval: 1 }, `Embassy Cut & Sanctions: ${cName}`);
-          state.headlines.unshift(`ALERT: ${esc(state.countryName)} authorizes ${m.title.replace(/^[^\s]+\s/, '')} against ${cName}.`);
+          state.headlines.unshift(`ALERT: ${state.countryName} authorizes ${m.title.replace(/^[^\s]+\s/, '')} against ${cName}.`);
           saveState(); dlg.close(); render(); showToast(`${m.title} ordered against ${cName}!`);
         };
       }
@@ -7093,7 +7142,7 @@
             state.ideology = next;
             applyFx({ tension: 5, approval: next === 'Democracy' ? 2 : -1 }, `Ideology Shift: ${esc(state.countryName)} → ${next}`);
             logTimeline('Ideology', `Shifted national ideology to ${next}.`);
-            state.headlines.unshift(`HISTORIC REFORM: ${esc(state.countryName)} pivots toward ${next} governance!`);
+            state.headlines.unshift(`HISTORIC REFORM: ${state.countryName} pivots toward ${next} governance!`);
             dlg.close(); saveState(); render(); showToast(`Ideology set to ${next}`);
           };
         });
@@ -7157,7 +7206,7 @@
           });
           applyFx({ tension: 16 + extraTension, defcon: -1, approval: 1, treasury: -1.5 }, `WAR DECLARED: Offensive against ${loc} (${tc.name})${majorBloc ? ` · ${majorBloc} backlash!` : ''}`);
           logTimeline('War', `Declared war on ${tc.name} (${scope}: ${loc})${majorBloc ? ` — triggered ${majorBloc} mutual defense warning.` : '.'}`);
-          state.headlines.unshift(`BREAKING WAR: ${esc(state.countryName)} launches military offensive targeting ${loc}, ${tc.name}${majorBloc ? ` as ${majorBloc} mobilizes sanctions!` : '!'}`);
+          state.headlines.unshift(`BREAKING WAR: ${state.countryName} launches military offensive targeting ${loc}, ${tc.name}${majorBloc ? ` as ${majorBloc} mobilizes sanctions!` : '!'}`);
           dlg.close(); saveState(); render(); showToast(`War launched against ${tc.name}!`);
         };
       }
@@ -7213,7 +7262,7 @@
             if (act === 'white') {
               applyFx({ tension: -8, approval: -1 }, `White Peace Signed with ${w.targetName}`);
               logTimeline('War', `Signed white peace ceasefire with ${w.targetName}.`);
-              state.headlines.unshift(`CEASEFIRE: ${esc(state.countryName)} and ${w.targetName} halt hostilities.`);
+              state.headlines.unshift(`CEASEFIRE: ${state.countryName} and ${w.targetName} halt hostilities.`);
             } else if (act === 'annex' || act === 'puppet') {
               const pop = w.scope === 'country' ? 18.5 : w.scope === 'region' ? 4.8 : 1.4;
               state.controlledTerritories.unshift({
@@ -7226,7 +7275,7 @@
               state.countryIdeologies[w.targetKey] = state.ideology;
               applyFx({ approval: 4, tension: 8, treasury: 2.0 }, `${act === 'annex' ? 'ANNEXED' : 'PUPPETED'}: ${w.location}`);
               logTimeline('Conquest', `${act === 'annex' ? 'Annexed' : 'Installed puppet in'} ${w.location} (${w.targetName}).`);
-              state.headlines.unshift(`VICTORY: ${esc(state.countryName)} ${act === 'annex' ? 'annexes' : 'establishes vassal rule over'} ${w.location}!`);
+              state.headlines.unshift(`VICTORY: ${state.countryName} ${act === 'annex' ? 'annexes' : 'establishes vassal rule over'} ${w.location}!`);
             } else if (act === 'ideology') {
               state.countryIdeologies[w.targetKey] = state.ideology;
               applyFx({ approval: 3, tension: -4, poll: 2 }, `Regime Changed: ${w.targetName} → ${state.ideology}`);
@@ -7235,7 +7284,7 @@
             } else {
               applyFx({ treasury: 12.0, tension: -6, approval: 2 }, `Reparations Collected from ${w.targetName} (+${state.currency}12B)`);
               logTimeline('War', `Collected ${state.currency}12B reparations from ${w.targetName}.`);
-              state.headlines.unshift(`PEACE TREATY: ${w.targetName} agrees to ${state.currency}12B reparations to ${esc(state.countryName)}.`);
+              state.headlines.unshift(`PEACE TREATY: ${w.targetName} agrees to ${state.currency}12B reparations to ${state.countryName}.`);
             }
             dlg.close(); saveState(); render(); showToast(`War with ${w.targetName} resolved!`);
           };
@@ -7362,6 +7411,7 @@
   ];
 
   function openAddBudgetLineModal() {
+    if (isOppositionMode()) { showToast('Only the ruling government can add budget lines.'); return; }
     ensureStrategicState();
     openActionDialog(
       '+ Add Custom Budget Line',
@@ -7373,6 +7423,9 @@
           const name = document.getElementById('newBudName').value.trim();
           const pct = clamp(Number(document.getElementById('newBudPct').value) || 0, 0, 60);
           if (!name) return;
+          if (Object.keys(state.budget.alloc).some(k => k.toLowerCase() === name.toLowerCase())) {
+            showToast(`Budget line “${name}” already exists.`); return;
+          }
           state.budget.alloc[name] = pct;
           state.budget.held = false;
           saveState(); dlg.close(); render(); showToast(`Added budget line: ${name} (${pct}%)`);
@@ -7397,7 +7450,7 @@
        </div>
        <div class="field"><label for="dlawTitle">Directive Law Title</label><input id="dlawTitle" class="input" value="${esc(sel.name)}" /></div>
        <div class="field"><label for="dlawDesc">Law Text / Directive Summary</label><textarea id="dlawDesc" class="textarea" style="min-height:58px;">${esc(sel.desc)}</textarea></div>
-       <div class="field"><label for="dlawCost">Fiscal Impact (${state.currency}B, negative = cost)</label><input id="dlawCost" class="input" type="number" step="0.1" value="${sel.cost}" /></div>`,
+       <div class="field"><label for="dlawCost">Fiscal Impact (${state.currency}B, negative = cost)</label><input id="dlawCost" class="input" type="number" min="-15" max="2" step="0.1" value="${sel.cost}" /></div>`,
       `<div class="row wrap" style="gap:6px; justify-content:flex-end; width:100%;">
          <button type="button" class="btn btn-sm" id="btnDlawParl">Submit to Parliament</button>
          <button type="button" class="btn btn-gold btn-sm" id="btnDlawExec">Enact Directive Now</button>
@@ -7492,7 +7545,7 @@
             if (act === 'join') {
               if (!(state.alliances || []).includes(orgId)) state.alliances.push(orgId);
               applyFx({ leaderRel: 8, growth: 0.2, approval: 1 }, `Joined ${orgId}`);
-              state.headlines.unshift(`DIPLOMACY: ${esc(state.countryName)} formally joins ${o.name}!`);
+              state.headlines.unshift(`DIPLOMACY: ${state.countryName} formally joins ${o.name}!`);
               showToast(`Joined ${orgId}!`);
             } else if (act === 'leave') {
               state.alliances = (state.alliances || []).filter(a => !String(a).toUpperCase().includes(orgId));
@@ -7786,7 +7839,12 @@
       `<button type="button" class="btn btn-sm" id="btnEndSandbox">Continue Sandbox</button>
        <button type="button" class="btn btn-gold btn-sm" id="btnEndNew">New Campaign</button>`,
       (dlg) => {
-        document.getElementById('btnEndSandbox').onclick = () => { dlg.close(); showToast(`Logged ending: ${e.title}`); };
+        document.getElementById('btnEndSandbox').onclick = () => {
+          state.sandboxMode = true;
+          saveState();
+          dlg.close();
+          showToast(`Sandbox mode active — logged ending: ${e.title}`);
+        };
         document.getElementById('btnEndNew').onclick = () => {
           dlg.close();
           try { setUndoSnapshot(null); } catch (_) {}
@@ -7923,7 +7981,7 @@
         unlockEnding('el_defeat');
         applyFx({ approval: -3, tension: 4 }, `Election Result: ${outcome} (${projSeats}/${total})`);
       }
-      state.headlines.unshift(`ELECTION NIGHT: ${esc(state.party)} secures ${projSeats}/${total} seats — ${outcome}!`);
+      state.headlines.unshift(`ELECTION NIGHT: ${state.party} secures ${projSeats}/${total} seats — ${outcome}!`);
       saveState(); render();
       dlg.querySelector('#elecBody').innerHTML = `
         <div class="card-inset" style="text-align:center; padding:14px;">
@@ -8092,7 +8150,7 @@
             leaderRel: ck ? 5 : 0,
             inflation: sel.name.includes('Seasonal') ? -0.2 : 0
           }, `Visa Policy: ${state.visaPolicy}`);
-          state.headlines.unshift(`IMMIGRATION: ${esc(state.countryName)} enacts “${state.visaPolicy}”.`);
+          state.headlines.unshift(`IMMIGRATION: ${state.countryName} enacts “${state.visaPolicy}”.`);
           saveState(); dlg.close(); render(); showToast(`Enacted ${name}${cLabel}`);
         };
       }
@@ -8149,7 +8207,7 @@
             leaderRel: 6,
             approval: 1
           }, `Trade Deal: ${name} (${cName})`);
-          state.headlines.unshift(`TRADE: ${esc(state.countryName)} signs “${name}” with ${cName}.`);
+          state.headlines.unshift(`TRADE: ${state.countryName} signs “${name}” with ${cName}.`);
           saveState(); dlg.close(); render(); showToast(`Signed trade deal with ${cName}!`);
         };
       }
@@ -8196,7 +8254,7 @@
             const removed = state.sanctions.splice(idx, 1)[0];
             if (!removed) return;
             applyFx({ tension: -6, leaderRel: 5, inflation: -0.2 }, `Sanctions Lifted: ${removed.country}`);
-            state.headlines.unshift(`DIPLOMACY: ${esc(state.countryName)} lifts ${removed.sector} on ${removed.country}.`);
+            state.headlines.unshift(`DIPLOMACY: ${state.countryName} lifts ${removed.sector} on ${removed.country}.`);
             saveState(); dlg.close(); render(); showToast(`Lifted sanctions on ${removed.country}`);
           } else {
             const ck = document.getElementById('sancCountry').value;
@@ -8208,7 +8266,7 @@
             if (!canUseTurnAction('sanc_impose', 'Impose Sanctions')) return;
             state.sanctions.unshift({ id: 'sc_' + Date.now(), key: ck, country: cName, sector });
             applyFx({ tension: 10, inflation: 0.2, approval: 1, leaderRel: -3 }, `Sanctions Imposed: ${cName} (${sector})`);
-            state.headlines.unshift(`SANCTIONS: ${esc(state.countryName)} imposes ${sector} on ${cName}.`);
+            state.headlines.unshift(`SANCTIONS: ${state.countryName} imposes ${sector} on ${cName}.`);
             saveState(); dlg.close(); render(); showToast(`Sanctions imposed on ${cName}`);
           }
         };
@@ -8315,7 +8373,7 @@
             approval: 1,
             timer: { name, category: cat.toUpperCase(), turns, total: turns, desc: sel.info }
           }, `Construction Started: ${name}`);
-          state.headlines.unshift(`DEVELOPMENT: ${esc(state.countryName)} breaks ground on “${name}”.`);
+          state.headlines.unshift(`DEVELOPMENT: ${state.countryName} breaks ground on “${name}”.`);
           saveState(); dlg.close(); render(); showToast(`Started ${name} (${turns} turns)`);
         };
       }
@@ -8366,7 +8424,7 @@
             approval: 1,
             timer: { name: `${name} (${ck})`, category: 'Military', turns: sel.turns, total: sel.turns, desc: `Base construction in ${cName}.` }
           }, `Military Base: ${name} (${cName})`);
-          state.headlines.unshift(`DEFENCE: ${esc(state.countryName)} begins constructing ${name} in ${cName}.`);
+          state.headlines.unshift(`DEFENCE: ${state.countryName} begins constructing ${name} in ${cName}.`);
           saveState(); dlg.close(); render(); showToast(`Building ${name} in ${cName}`);
         };
       }
@@ -8416,7 +8474,7 @@
             approval: 1,
             timer: { name: `Deploy: ${cName}`, category: 'Military', turns: 3, total: 3, desc: `${force} (${stance})` }
           }, `Deployed ${force} to ${cName}`);
-          state.headlines.unshift(`DEPLOYMENT: ${esc(state.countryName)} sends ${force} to ${cName} (${stance}).`);
+          state.headlines.unshift(`DEPLOYMENT: ${state.countryName} sends ${force} to ${cName} (${stance}).`);
           saveState(); dlg.close(); render(); showToast(`Deployed to ${cName}!`);
         };
       }
@@ -8472,7 +8530,7 @@
             approval: hostile ? 1 : 1,
             loyalty: act.includes('Normalization') ? -2 : 0
           }, `Intl Relations (${cName}): ${act}`);
-          state.headlines.unshift(`FOREIGN AFFAIRS: ${esc(state.countryName)} executes “${act}” with ${cName}.`);
+          state.headlines.unshift(`FOREIGN AFFAIRS: ${state.countryName} executes “${act}” with ${cName}.`);
           saveState(); dlg.close(); render(); showToast(`Diplomacy sent to ${cName}`);
         };
       }
@@ -8529,7 +8587,7 @@
             tension: isBan ? 8 : 0,
             approval: name.includes('Evacuation') ? 3 : 1
           }, `Aviation (${cName}): ${name}`);
-          state.headlines.unshift(`AVIATION: ${esc(state.countryName)} enacts “${name}” (${cName}).`);
+          state.headlines.unshift(`AVIATION: ${state.countryName} enacts “${name}” (${cName}).`);
           saveState(); dlg.close(); render(); showToast(`${name} applied (${cName})`);
         };
       }
@@ -8764,6 +8822,7 @@
     // Loan actions (with Blood WASM Credit Freeze check + Repay handler)
     document.querySelectorAll('[data-loan-act]').forEach(el => {
       el.onclick = () => {
+        if (isOppositionMode()) { showToast('Opposition cannot manage sovereign loans.'); return; }
         const act = el.dataset.loanAct;
         if (act === 'take') {
           const frozen = bloodEngine && bloodEngine.sovereign_credit_frozen
@@ -8795,6 +8854,7 @@
 
     document.querySelectorAll('[data-loan-repay]').forEach(el => {
       el.onclick = () => {
+        if (isOppositionMode()) { showToast('Opposition cannot repay sovereign loans.'); return; }
         const id = el.dataset.loanRepay;
         const idx = (state.loans || []).findIndex(l => l.id === id && l.type === 'Taken');
         if (idx === -1) return;
@@ -8837,19 +8897,24 @@
         `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnConfirmDept">Create</button>`,
         (dlg) => {
           document.getElementById('btnConfirmDept').onclick = () => {
+            if (isOppositionMode()) { showToast('Opposition cannot create state ministries.'); return; }
+            if (state.depts.length >= 12) { showToast('Maximum 12 active ministries reached.'); return; }
+            if (state.stats.treasury < 0.8) { showToast(`Need ${state.currency}0.8B in Treasury to establish a ministry.`); return; }
             const name = document.getElementById('newDeptName').value.trim();
             if (!name) return;
+            if (!canUseTurnAction('create_dept', 'Create Ministry')) return;
             const minister = document.getElementById('newDeptMin').value.trim() || 'Interim Secretary';
             state.depts.unshift({
               id: 'd_' + Date.now(), name, icon: '⚡', competence: 72, budget: 18, minister, custom: true, status: 'Operational',
               brief: `${name} is newly established and requesting initial mandate priorities.`,
               choices: [
                 { key: 'A', label: 'Expand Mandate & Hire Staff', meta: `${state.currency}1.2B · +10% competence`, fx: { treasury: -1.2, approval: 1 } },
-                { key: 'B', label: 'Launch Flagship Taskforce', meta: '2-turn active timer · +2% approval', fx: { approval: 2, timer: { name: `${name} Taskforce`, category: 'Policy', turns: 2, total: 2, desc: 'Initial operational rollout.' } } },
+                { key: 'B', label: 'Launch Flagship Taskforce', meta: '2-turn active timer · +1% approval', fx: { approval: 1, timer: { name: `${name} Taskforce`, category: 'Policy', turns: 2, total: 2, desc: 'Initial operational rollout.' } } },
                 { key: 'C', label: 'Keep Lean Budget', meta: 'Zero extra cost', fx: { approval: 0 } }
               ],
               chosen: null
             });
+            applyFx({ treasury: -0.8 }, `Established ${name} (-${state.currency}0.8B)`);
             saveState(); dlg.close(); render(); showToast(`Created ${name}`);
           };
         }
@@ -8858,6 +8923,7 @@
 
     const btnManage = document.getElementById('btnManageMinistries');
     if (btnManage) btnManage.onclick = () => {
+      if (isOppositionMode()) { showToast('Opposition cannot dissolve state ministries.'); return; }
       openActionDialog(
         '⚙ Manage Departments',
         state.depts.map(d => `
@@ -8870,6 +8936,7 @@
           dlg.querySelectorAll('[data-dissolve]').forEach(btn => {
             btn.onclick = () => {
               if (state.depts.length <= 2) { showToast('Keep at least 2 departments.'); return; }
+              if (!canUseTurnAction('dissolve_dept', 'Dissolve Ministry')) return;
               state.depts = state.depts.filter(d => d.id !== btn.dataset.dissolve);
               saveState(); dlg.close(); render(); showToast('Department dissolved');
             };
@@ -8998,12 +9065,14 @@
     });
     document.querySelectorAll('[data-dev-weapon]').forEach(b => {
       b.onclick = () => {
+        if (isOppositionMode()) { showToast('Opposition cannot fund state weapons programs.'); return; }
         const w = state.weapons.find(x => x.id === b.dataset.devWeapon);
         if (!w) return;
         if (w.status === 'In Dev' || w.status === 'Operational') { showToast(`${w.name} is already ${w.status}.`); return; }
         const mode = b.dataset.mode;
         const cost = mode === 'Allied' ? Number((w.cost * 0.6).toFixed(1)) : w.cost;
         if (state.stats.treasury < cost) { showToast(`Need ${state.currency}${cost}B in Treasury.`); return; }
+        if (!canUseTurnAction('dev_weapon', 'Weapons R&D')) return;
         w.mode = mode;
         w.status = 'In Dev';
         applyFx({ treasury: -cost, timer: { name: `${w.name} (${mode})`, category: 'Weapons', turns: Math.max(2, Math.round(w.turns/2)), total: w.turns, desc: `${mode} weapons development track.` } }, `Started ${mode} R&D: ${w.name}`);
@@ -9039,6 +9108,8 @@
     });
     const btnPmqCust = document.getElementById('btnPmqCustomSend');
     if (btnPmqCust) btnPmqCust.onclick = () => {
+      ensureStrategicState();
+      if (state.pmq.answered) { showToast('PMQs already answered this turn — advance week.'); return; }
       const inp = document.getElementById('pmqCustomInput');
       const txt = inp ? inp.value.trim() : '';
       if (!txt) return;
@@ -9082,13 +9153,21 @@
     // Cabinet actions
     document.querySelectorAll('[data-cab-act]').forEach(b => {
       b.onclick = () => {
+        if (isOppositionMode()) { showToast('Opposition cannot manage ruling cabinet ministers.'); return; }
         const m = state.cabinet.find(c => c.id === b.dataset.cabId);
         if (!m) return;
         const act = b.dataset.cabAct;
-        if (act !== 'fire' && !canUseTurnAction(`cab_${m.id}_${act}`, `${act} (${m.name})`)) return;
+        if (act === 'scapegoat') {
+          if (!canUseTurnAction('cab_scapegoat', 'Scapegoat Minister')) return;
+        } else if (act !== 'fire' && !canUseTurnAction(`cab_${m.id}_${act}`, `${act} (${m.name})`)) return;
         if (act === 'promote') { m.loyalty = clamp(m.loyalty + 14, 0, 100); m.competence = clamp(m.competence + 4, 0, 100); showToast(`Promoted ${m.name}`); }
         else if (act === 'reassure') { m.loyalty = clamp(m.loyalty + 8, 0, 100); showToast(`Reassured ${m.name}`); }
-        else if (act === 'scapegoat') { m.loyalty = clamp(m.loyalty - 18, 0, 100); state.stats.sleaze = Math.max(0, state.stats.sleaze - 1); showToast(`Scapegoated ${m.name}`); }
+        else if (act === 'scapegoat') {
+          m.loyalty = clamp(m.loyalty - 18, 0, 100);
+          state.stats.sleaze = Math.max(0, state.stats.sleaze - 1);
+          applyFx({ approval: -2 }, `Scapegoated ${m.name}`);
+          showToast(`Scapegoated ${m.name} (-1 Sleaze, -2% Approval)`);
+        }
         else if (act === 'fire') {
           if (state.cabinet.length <= 6) { showToast('Keep at least 6 core cabinet ministers.'); return; }
           if (!canUseTurnAction('cab_fire', 'Dismiss Minister')) return;
@@ -9136,6 +9215,7 @@
     // Global Races Boost (R&D)
     document.querySelectorAll('[data-boost-race]').forEach(b => {
       b.onclick = () => {
+        if (isOppositionMode()) { showToast('Opposition cannot fund national races.'); return; }
         ensureStrategicState();
         const r = state.races.find(x => x.id === b.dataset.boostRace);
         if (!r) return;
@@ -9144,7 +9224,7 @@
         if (!canUseTurnAction(`race_boost_${r.id}`, `${r.name} boost`)) return;
         r.you = Math.min(100, r.you + 10);
         applyFx({ treasury: -r.cost, ...r.fx }, `Boosted ${r.name}`);
-        state.headlines.unshift(`GLOBAL RACE: ${esc(state.countryName)} surges to ${r.you}% in the ${r.name}.`);
+        state.headlines.unshift(`GLOBAL RACE: ${state.countryName} surges to ${r.you}% in the ${r.name}.`);
         saveState(); render(); showToast(`${r.name}: ${r.you}%!`);
       };
     });
@@ -9161,6 +9241,7 @@
     });
     document.querySelectorAll('[data-coopt-mp]').forEach(b => {
       b.onclick = () => {
+        if (isOppositionMode()) { showToast('Use Opposition Poach MPs in Opposition Mode.'); return; }
         ensureStrategicState();
         const mp = state.whip.ambitious.find(x => x.id === b.dataset.cooptMp);
         if (!mp || mp.coopted) return;
@@ -9176,6 +9257,7 @@
     });
     document.querySelectorAll('[data-manifesto-adv]').forEach(b => {
       b.onclick = () => {
+        if (isOppositionMode()) { showToast('Opposition cannot enact government manifesto pledges.'); return; }
         ensureStrategicState();
         const idx = Number(b.dataset.manifestoAdv);
         const m = state.manifestoTrack[idx];
@@ -9292,7 +9374,7 @@
               unlockEnding('cp_junta');
               applyOppFx({ exposure: 35, street: -15 }, 'Junta Double-Cross! Generals Seized Power Alone');
               logTimeline('Coup', 'Junta double-crossed opposition and forced exile.');
-              state.headlines.unshift(`JUNTA DOUBLE-CROSS: Generals ousted the PM and issued warrants for ${esc(state.party)}!`);
+              state.headlines.unshift(`JUNTA DOUBLE-CROSS: Generals ousted the PM and issued warrants for ${state.party}!`);
               showToast('Junta double-crossed you — forced into Exile Office!');
             } else {
               state.role = 'Head of Government';
@@ -9322,7 +9404,7 @@
           if (!canUseTurnAction('opp_poach', 'Poach Backbenchers')) return;
           if (state.opp.blackBudget < 0.8) { delete state.turnActions.opp_poach; showToast('Need more Black Budget (seek Foreign Funding or events).'); return; }
           applyOppFx({ seats: 3, budget: -0.8, exposure: 6, pmApp: -1 }, 'Poached 3 Ruling Backbenchers');
-          state.headlines.unshift(`DEFECTIONS: Three ruling MPs cross the floor to join ${esc(state.party)}.`);
+          state.headlines.unshift(`DEFECTIONS: Three ruling MPs cross the floor to join ${state.party}.`);
           showToast('3 backbenchers defected (+3 seats)');
         } else if (cmd === 'leak') {
           if (!canUseTurnAction('opp_leak_cmd', 'Leak Scandal')) return;
@@ -9347,7 +9429,7 @@
       const heatAdd = ak === 'autocracy' ? 14 : ak === 'monarchy' ? 12 : 8;
       const strAdd = ak === 'hybrid' ? 10 : 7;
       applyOppFx({ street: strAdd, pmApp: -3, exposure: heatAdd, org: 2 }, `Escalated ${getProtestTerm(state.countryKey)} (Step ${o.rallyLevel + 1}/5)`);
-      state.headlines.unshift(`${getProtestTerm(state.countryKey).toUpperCase()}: ${esc(state.party)} escalates street mobilization across ${esc(state.countryName)}!`);
+      state.headlines.unshift(`${getProtestTerm(state.countryKey).toUpperCase()}: ${state.party} escalates street mobilization across ${state.countryName}!`);
       showToast(`Escalated! +${strAdd}% Street Power`);
       saveState(); render();
     };
@@ -9371,7 +9453,7 @@
         if (!sm) return;
         sm.vuln = clamp(sm.vuln - 12, 15, 95);
         applyOppFx({ pmApp: -3, street: 5, exposure: 4 }, `Exposed ${sm.rival}: ${sm.issue}`);
-        state.headlines.unshift(`SHADOW DOSSIER: ${esc(state.party)} exposes ${sm.ministry} scandal — ${sm.issue}.`);
+        state.headlines.unshift(`SHADOW DOSSIER: ${state.party} exposes ${sm.ministry} scandal — ${sm.issue}.`);
         showToast(`Exposed ${sm.rival}!`);
         saveState(); render();
       };
@@ -9446,7 +9528,7 @@
           showToast(`+${state.currency}3.0B from ${pname} (IOU logged)`);
         } else if (act === 'sanctions') {
           applyOppFx({ pmApp: -5, street: 6, exposure: 9, foreignDebt: `${pname} (Sanctions · T${state.turn})` }, `Lobbied ${pname} for Sanctions / IMF Freeze`);
-          state.headlines.unshift(`DIPLOMACY: ${pname} warns ${esc(state.countryName)} government of sanctions & credit freeze.`);
+          state.headlines.unshift(`DIPLOMACY: ${pname} warns ${state.countryName} government of sanctions & credit freeze.`);
           showToast(`${pname} pressured PM (-5% PM App)`);
         } else if (act === 'intel') {
           applyOppFx({ pmApp: -4, mil: 4, exposure: 8, foreignDebt: `${pname} (Intel · T${state.turn})` }, `Received Kompromat Dossier from ${pname}`);
@@ -9482,7 +9564,7 @@
       if (state.opp.blackBudget < 2.0) { showToast(`Need ${state.currency}2.0B Black Budget.`); return; }
       state.opp.assassinationPlot = { stage: 1, stageName: 'Target Surveillance', turnsLeft: 2, target: `Ruling Leader (${esc(state.countryName)})` };
       applyOppFx({ budget: -2.0, exposure: 14 }, 'Launched 3-Stage Assassination Plot (Stage 1: Surveillance)');
-      state.headlines.unshift(`COVERT ALERT: Unconfirmed whispers of a high-level plot inside ${esc(state.countryName)}.`);
+      state.headlines.unshift(`COVERT ALERT: Unconfirmed whispers of a high-level plot inside ${state.countryName}.`);
       showToast('3-Stage Plot IN FLIGHT! Advances each turn.');
       saveState(); render();
     };
@@ -9559,6 +9641,7 @@
     });
     document.querySelectorAll('[data-sec-up]').forEach(btn => {
       btn.onclick = () => {
+        if (isOppositionMode()) { showToast('Opposition cannot upgrade national sectors.'); return; }
         const idx = Number(btn.dataset.secUp);
         const sec = (state.sectors || [])[idx];
         if (!sec) return;
@@ -9573,6 +9656,7 @@
     });
     document.querySelectorAll('[data-sec-own]').forEach(btn => {
       btn.onclick = () => {
+        if (isOppositionMode()) { showToast('Opposition cannot alter sector ownership.'); return; }
         const idx = Number(btn.dataset.secOwn);
         const sec = (state.sectors || [])[idx];
         if (!sec) return;
@@ -9585,6 +9669,7 @@
     });
     document.querySelectorAll('[data-sec-tax]').forEach(btn => {
       btn.onclick = () => {
+        if (isOppositionMode()) { showToast('Opposition cannot change sector taxes.'); return; }
         const [iStr, dStr] = btn.dataset.secTax.split(':');
         const idx = Number(iStr);
         const sec = (state.sectors || [])[idx];
@@ -9602,6 +9687,7 @@
     if (btnWar) btnWar.onclick = () => openDeclareWarModal();
     document.querySelectorAll('[data-war-boost]').forEach(btn => {
       btn.onclick = () => {
+        if (isOppositionMode()) { showToast('Opposition cannot command state offensives.'); return; }
         const w = (state.wars || []).find(x => x.id === btn.dataset.warBoost);
         if (!w) return;
         if (w.progress >= 100) { showToast('Already at 100% War Score!'); return; }
@@ -9614,10 +9700,11 @@
       };
     });
     document.querySelectorAll('[data-war-peace]').forEach(btn => {
-      btn.onclick = () => openPeaceTermsModal(btn.dataset.warPeace);
+      btn.onclick = () => { if (isOppositionMode()) { showToast('Opposition cannot sign state peace treaties.'); return; } openPeaceTermsModal(btn.dataset.warPeace); };
     });
     document.querySelectorAll('[data-ter-act]').forEach(btn => {
       btn.onclick = () => {
+        if (isOppositionMode()) { showToast('Opposition cannot govern occupied territories.'); return; }
         const [iStr, act] = btn.dataset.terAct.split(':');
         const idx = Number(iStr);
         const t = (state.controlledTerritories || [])[idx];
@@ -9687,7 +9774,7 @@
       if (!txt) return;
       currentView = 'chat';
       render();
-      executeDirective(`OPPOSITION LEADER DIRECTIVE (${esc(state.countryName)}, ${esc(state.party)}): ${txt}`);
+      executeDirective(`OPPOSITION LEADER DIRECTIVE (${state.countryName}, ${state.party}): ${txt}`);
     };
 
     // R&D New Research button
@@ -9775,7 +9862,7 @@
       if (!txt) return;
       currentView = 'chat';
       render();
-      executeDirective(`INFRASTRUCTURE BUILD DIRECTIVE (${esc(state.countryName)}): ${txt}`);
+      executeDirective(`INFRASTRUCTURE BUILD DIRECTIVE (${state.countryName}): ${txt}`);
     };
     document.querySelectorAll('[data-ctax-key]').forEach(sl => {
       sl.oninput = e => {
@@ -9792,7 +9879,7 @@
           impEl.className = `impact-line ${td.cls}`;
           impEl.textContent = td.text;
         }
-        const rev = (Object.values(state.consumableTaxes).reduce((a,b)=>a+Number(b),0) * 0.025).toFixed(1);
+        const rev = (Object.values(state.consumableTaxes).reduce((a,b)=>a+Number(b),0) * 0.012).toFixed(1);
         const badge = document.getElementById('sinTaxRevBadge');
         if (badge) badge.textContent = `Est. +${state.currency}${rev}B/turn`;
       };
@@ -9970,7 +10057,7 @@
       if (!txt) return;
       currentView = 'chat';
       render();
-      executeDirective(`COVERT OPERATIONS DIRECTIVE (${esc(state.countryName)}): ${txt}`);
+      executeDirective(`COVERT OPERATIONS DIRECTIVE (${state.countryName}): ${txt}`);
     };
     document.querySelectorAll('[data-co-act]').forEach(b => {
       b.onclick = () => {
@@ -10019,7 +10106,7 @@
 
   // Close buttons for dialogs
   document.addEventListener('click', e => {
-    const closeId = e.target.dataset?.closeDlg;
+    const closeEl = e.target.closest?.('[data-close-dlg]'); const closeId = closeEl?.dataset?.closeDlg;
     if (closeId) document.getElementById(closeId)?.close();
   });
 
@@ -11631,10 +11718,12 @@
       const tag = BACKSTORY_TAGS.find(t => t.id === id);
       if (tag && tag.fx) applyFx(tag.fx);
     });
-    mpDemands.forEach(d => {
-      if (d.choice === 'grant') applyFx({ loyalty: 4, approval: 1 }, `MP Demand Granted: ${d.who}`);
-      else if (d.choice === 'ignore') applyFx({ loyalty: -3 }, `MP Demand Ignored: ${d.who}`);
-    });
+    if (!isOppositionMode()) {
+      mpDemands.forEach(d => {
+        if (d.choice === 'grant') applyFx({ loyalty: 4, approval: 1 }, `MP Demand Granted: ${d.who}`);
+        else if (d.choice === 'ignore') applyFx({ loyalty: -3 }, `MP Demand Ignored: ${d.who}`);
+      });
+    }
     saveState();
   }
 
@@ -11658,7 +11747,7 @@
     document.getElementById('appFrame').classList.remove('setup-open');
     render();
     try { window.scrollTo(0, 0); } catch (_) {}
-    showToast(`Welcome, ${state.titleLabel} ${esc(state.leaderName)}!`);
+    showToast(`Welcome, ${state.titleLabel} ${state.leaderName}!`);
   };
 
   document.getElementById('btnStartCustom').onclick = () => {
@@ -11680,7 +11769,7 @@
     document.getElementById('appFrame').classList.remove('setup-open');
     render();
     try { window.scrollTo(0, 0); } catch (_) {}
-    showToast(`Welcome, ${state.titleLabel} ${esc(state.leaderName)}!`);
+    showToast(`Welcome, ${state.titleLabel} ${state.leaderName}!`);
   };
 
   document.getElementById('btnOpenImportFromSetup').onclick = openImportDialog;
@@ -11695,100 +11784,7 @@
     document.getElementById('appFrame').classList.remove('setup-open');
     render();
     try { window.scrollTo(0, 0); } catch (_) {}
-    showToast(`Resumed ${esc(state.countryName)} (Turn ${state.turn})`);
-  };
-
-  const btnLoadTop = document.getElementById('btnLoadSaveTop');
-  if (btnLoadTop) btnLoadTop.onclick = resumeSavedCampaign;
-
-  const resumeBtn = document.getElementById('btnResumeSaved');
-  if (resumeBtn) resumeBtn.onclick = resumeSavedCampaign;
-
-  refreshSetupSaveUI();
-  startAutoSaveTimer();
-
-  // Auto-resume last saved campaign on refresh (Settings -> New Campaign opens Setup anytime)
-  const autoSaved = loadState();
-  if (autoSaved) {
-    state = autoSaved;
-    document.getElementById('setupScreen').classList.add('hidden');
-    document.getElementById('appFrame').classList.remove('setup-open');
-    render();
-    try { window.scrollTo(0, 0); } catch (_) {}
-  }
-
-  // Auto-warm cached Local AI GM from device storage if user has already downloaded it once
-  try {
-    if (localStorage.getItem('sovereign_ai_ever_loaded') === '1') {
-      setTimeout(() => {
-        if (aiGM.status === 'idle') loadLocalAiGM();
-      }, 900);
-    }
-  } catch (_) {}
-
-  // Register offline PWA Service Worker only on http/https (avoids file:// errors)
-  try {
-    if (/^https?:/.test(window.location.protocol) && 'serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-  } catch (_) {}
-})();
-</script>
-</body>
-</html>
-tElementById('setupCustomHQ')?.value.trim() || '',
-      customParty: document.getElementById('setupCustomParty')?.value.trim() || '',
-      customCurr: document.getElementById('setupCustomCurr')?.value.trim() || '',
-      role: document.getElementById('setupRole')?.value || 'Head of Government',
-      year: yr,
-      ...setupCfg,
-      ...collectProfileOpts()
-    });
-    applySetupModifiers();
-    document.getElementById('setupScreen').classList.add('hidden');
-    document.getElementById('appFrame').classList.remove('setup-open');
-    render();
-    try { window.scrollTo(0, 0); } catch (_) {}
-    showToast(`Welcome, ${state.titleLabel} ${esc(state.leaderName)}!`);
-  };
-
-  document.getElementById('btnStartCustom').onclick = () => {
-    const countryKey = document.getElementById('setupCountry').value;
-    state = createDefaultState({
-      preset: false,
-      countryKey,
-      customName: document.getElementById('setupCustomName').value.trim(),
-      customHQ: document.getElementById('setupCustomHQ').value.trim(),
-      customParty: document.getElementById('setupCustomParty').value.trim(),
-      customCurr: document.getElementById('setupCustomCurr').value.trim(),
-      role: document.getElementById('setupRole').value,
-      year: document.getElementById('setupYear').value,
-      ...setupCfg,
-      ...collectProfileOpts()
-    });
-    applySetupModifiers();
-    document.getElementById('setupScreen').classList.add('hidden');
-    document.getElementById('appFrame').classList.remove('setup-open');
-    render();
-    try { window.scrollTo(0, 0); } catch (_) {}
-    showToast(`Welcome, ${state.titleLabel} ${esc(state.leaderName)}!`);
-  };
-
-  document.getElementById('btnOpenImportFromSetup').onclick = openImportDialog;
-  const btnImportTop = document.getElementById('btnImportSaveTop');
-  if (btnImportTop) btnImportTop.onclick = openImportDialog;
-
-  const resumeSavedCampaign = () => {
-    const latest = loadState();
-    if (!latest) { showToast('No saved game found'); refreshSetupSaveUI(); return; }
-    state = latest;
-    document.getElementById('setupScreen').classList.add('hidden');
-    document.getElementById('appFrame').classList.remove('setup-open');
-    render();
-    try { window.scrollTo(0, 0); } catch (_) {}
-    showToast(`Resumed ${esc(state.countryName)} (Turn ${state.turn})`);
+    showToast(`Resumed ${state.countryName} (Turn ${state.turn})`);
   };
 
   const btnLoadTop = document.getElementById('btnLoadSaveTop');

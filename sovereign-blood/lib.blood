@@ -180,13 +180,14 @@ pub fn sector_rev_hundredths(level: i32, tax_pct: i32, own_match: i32) -> i32 {
     }
 }
 
-/// Controlled territory revenue in tenths of a billion.
+/// Controlled territory revenue in tenths of a billion (staged division prevents i32 overflow).
 @export("sovereign_territory_rev_tenths")
 pub fn territory_rev_tenths(pop_tenths: i32, tax_pct: i32, avg_infra_pct: i32, unrest: i32) -> i32 {
     let raw_drag = 100 - ((unrest * 70) / 100)
     let unrest_drag = clamp_i32(raw_drag, 30, 100)
-    let num = pop_tenths * 11 * tax_pct * avg_infra_pct * unrest_drag
-    let res = num / 9000000
+    let pop_tax = (pop_tenths * 11 * tax_pct) / 100
+    let infra_drag = (avg_infra_pct * unrest_drag) / 100
+    let res = (pop_tax * infra_drag) / 900
     if res < 0 { 0 } else { res }
 }
 
