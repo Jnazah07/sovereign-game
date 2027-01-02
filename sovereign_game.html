@@ -1669,15 +1669,15 @@
         </button>
         <button type="button" class="top-tab" role="tab" data-view="depts" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-8M15 21v-8"/></svg>
-          Depts
+          <span id="lblDepts">Depts</span>
         </button>
         <button type="button" class="top-tab" role="tab" data-view="rnd" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(30 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-30 12 12)"/></svg>
-          R&amp;D
+          <span id="lblRnd">R&amp;D</span>
         </button>
         <button type="button" class="top-tab" role="tab" data-view="briefings" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>
-          Briefings <span class="tab-dot hidden" id="dotBriefings"></span>
+          <span id="lblBriefings">Briefings</span> <span class="tab-dot hidden" id="dotBriefings"></span>
         </button>
         <button type="button" class="top-tab hidden" id="tabOpposition" role="tab" data-view="opposition" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 8h14M5 8l-2 6a2 2 0 0 0 4 0L5 8zm14 0l-2 6a2 2 0 0 0 4 0l-2-6z"/></svg>
@@ -1708,7 +1708,7 @@
       <button type="button" class="bnav-btn" role="tab" data-view="cabinet" aria-selected="false">
         <span class="bnav-dot hidden" id="dotCabinet"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        Cabinet
+        <span id="lblCabinet">Cabinet</span>
       </button>
       <button type="button" class="bnav-btn" role="tab" data-view="bills" aria-selected="false">
         <span class="bnav-dot hidden" id="dotBills"></span>
@@ -1717,12 +1717,12 @@
       </button>
       <button type="button" class="bnav-btn" role="tab" data-view="world" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-        World
+        <span id="lblWorld">World</span>
       </button>
       <button type="button" class="bnav-btn" role="tab" data-view="intel" aria-selected="false">
         <span class="bnav-dot hidden" id="dotIntel"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
-        Intel
+        <span id="lblIntel">Intel</span>
       </button>
     </nav>
   </div>
@@ -2891,31 +2891,33 @@
       item.age = `${item.ageWeeks}w`;
     });
 
-    // Tick active timers
-    const completed = [];
-    state.timers.forEach(t => {
-      t.turnsLeft = Math.max(0, t.turnsLeft - 1);
-      t.progress = t.turnsLeft === 0 ? 100 : Math.min(95, Math.round(((t.totalTurns - t.turnsLeft) / t.totalTurns) * 100));
-      if (t.turnsLeft === 0) completed.push(t);
-    });
-    if (completed.length) {
-      state.timers = state.timers.filter(t => t.turnsLeft > 0);
-      completed.forEach(c => {
-        applyFx({ approval: 2, growth: 0.1 }, `Completed: ${c.name}`);
-        state.headlines.unshift(`OPERATION COMPLETE: ${c.name} has reached 100% execution.`);
+    // Tick active timers (PM mode only for state operations)
+    if (!isOppositionMode()) {
+      const completed = [];
+      state.timers.forEach(t => {
+        t.turnsLeft = Math.max(0, t.turnsLeft - 1);
+        t.progress = t.turnsLeft === 0 ? 100 : Math.min(95, Math.round(((t.totalTurns - t.turnsLeft) / t.totalTurns) * 100));
+        if (t.turnsLeft === 0) completed.push(t);
+      });
+      if (completed.length) {
+        state.timers = state.timers.filter(t => t.turnsLeft > 0);
+        completed.forEach(c => {
+          applyFx({ approval: 2, growth: 0.1 }, `Completed: ${c.name}`);
+          state.headlines.unshift(`OPERATION COMPLETE: ${c.name} has reached 100% execution.`);
+        });
+      }
+
+      // Advance in-dev weapons slightly
+      state.weapons.forEach(w => {
+        if (w.status === 'In Dev' && w.progress < 100) {
+          w.progress = Math.min(100, w.progress + (w.mode === 'Allied' ? 12 : 9));
+          if (w.progress >= 100) {
+            w.status = 'Operational';
+            state.inTray.unshift({ id: 'w_' + Date.now(), tag: 'OUTCOME', cat: 'Cabinet', title: `Weapon Deployed: ${w.name}`, meta: `${w.mode} R&D completed`, age: 'new', ageWeeks: 0 });
+          }
+        }
       });
     }
-
-    // Advance in-dev weapons slightly
-    state.weapons.forEach(w => {
-      if (w.status === 'In Dev' && w.progress < 100) {
-        w.progress = Math.min(100, w.progress + (w.mode === 'Allied' ? 12 : 9));
-        if (w.progress >= 100) {
-          w.status = 'Operational';
-          state.inTray.unshift({ id: 'w_' + Date.now(), tag: 'OUTCOME', cat: 'Cabinet', title: `Weapon Deployed: ${w.name}`, meta: `${w.mode} R&D completed`, age: 'new', ageWeeks: 0 });
-        }
-      }
-    });
 
     // Tick the 5 Global Races
     ensureStrategicState();
@@ -3001,27 +3003,62 @@
       state.inTray.unshift({ id: 'nc_' + Date.now(), tag: 'URGENT', cat: 'Cabinet', title: `No-Confidence Motion Filed (${state.whip.hostile}/${state.whip.ncThreshold})`, meta: `Open Vote of No Confidence in Cabinet`, age: 'new', ageWeeks: 0 });
     }
 
-    // Spawn 1 fresh THIS WEEK interactive briefing (higher assassination/terror risk when unstable)
+    // Spawn 1 fresh THIS WEEK interactive briefing (Opposition feed vs PM feed)
     const highRisk = s.sleaze >= 8 || s.tension >= 60 || !!lowCab;
-    const terrorRisk = s.tension >= 55 || s.defcon <= 2 ? 0.22 : 0.06;
-    const assasPlotChance = highRisk ? 0.22 : 0.08;
+    const isOppNow = isOppositionMode();
     let evTemplate;
-    if (Math.random() < assasPlotChance) {
-      evTemplate = WEEKLY_EVENTS.find(e => e.isAssassination);
-    } else if (Math.random() < terrorRisk) {
-      evTemplate = {
-        tag: 'URGENT', cat: 'Urgent', sender: 'Counter-Terrorism Command', replyRequired: true,
-        title: `Terrorist Attack Strikes ${state.countryName}`,
-        body: `Militants hit a major transit hub inside ${state.countryName}. Casualties are confirmed, markets are shaken, and the public demands an immediate response.`,
-        choices: [
-          { kind: 'ACTION · SECURITY RAID', label: 'Launch nationwide counter-terror sweep and freeze militant assets.', fxText: 'Approval +2 · Tension -3 · -1.2B', fx: { approval: 2, tension: -3, treasury: -1.2 } },
-          { kind: 'ACTION · RETALIATE ABROAD', label: 'Authorize retaliatory strike & border closures.', fxText: 'Approval +3 · DEFCON -1 · Tension +14', fx: { approval: 3, defcon: -1, tension: 14 }, neg: true },
-          { kind: 'ACTION · UNITY & AID', label: 'Address the nation, fund victim relief, and convene allies.', fxText: 'Approval +2 · Poll +2 · -0.8B', fx: { approval: 2, poll: 2, treasury: -0.8 } }
-        ]
-      };
+    if (isOppNow) {
+      ensureOppositionState();
+      evTemplate = OPP_WEEKLY_EVENTS[(state.turn + Math.floor(Math.random() * OPP_WEEKLY_EVENTS.length)) % OPP_WEEKLY_EVENTS.length];
+      // Tick multi-stage Assassination Plot timer
+      if (state.opp.assassinationPlot) {
+        const ap = state.opp.assassinationPlot;
+        ap.turnsLeft = Math.max(0, ap.turnsLeft - 1);
+        if (ap.turnsLeft === 0) {
+          if (ap.stage < 3) {
+            ap.stage += 1;
+            ap.turnsLeft = 2;
+            const stName = ap.stage === 2 ? 'Recruit Insider / Cell' : 'Execute Strike Window';
+            state.inTray.unshift({ id: 'ap_' + Date.now(), tag: 'URGENT', cat: 'Urgent', sender: 'Underground Cell', title: `Plot Advanced: Stage ${ap.stage}/3 (${stName})`, meta: 'Manage in Opposition / Underground tab', age: 'new', ageWeeks: 0 });
+          } else {
+            const cellLvl = (state.opp.network.find(n => n.id === 'net_cells')?.level || 12);
+            const roll = Math.random() * 100;
+            state.opp.assassinationPlot = null;
+            if (roll < 30 + cellLvl * 0.6) {
+              unlockEnding('as_survived');
+              applyOppFx({ street: 15, pmApp: -18, exposure: 18 }, 'PLOT SUCCESS: PM neutralized — snap election & power vacuum!');
+              state.headlines.unshift(`SHOCK: Ruling PM assassinated in ${state.countryName}! Emergency caretaker transition underway.`);
+            } else if (roll < 72) {
+              applyOppFx({ street: -10, exposure: 28, pmApp: 12 }, 'BOTCHED ATTEMPT: PM survives — crackdown & manhunt launched!');
+              state.headlines.unshift(`ALERT: PM survives assassination attempt — opposition offices raided!`);
+            } else {
+              state.opp.exiled = true;
+              applyOppFx({ exposure: 40, mil: -25 }, 'EXPOSED TRACE: Plot traced directly to Opposition HQ!');
+              state.headlines.unshift(`TREASON: Security forces link failed plot to ${state.leaderName || 'Opposition'}!`);
+            }
+          }
+        }
+      }
     } else {
-      const normalPool = WEEKLY_EVENTS.filter(e => !e.isAssassination);
-      evTemplate = normalPool[(state.turn + Math.floor(Math.random() * normalPool.length)) % normalPool.length];
+      const terrorRisk = s.tension >= 55 || s.defcon <= 2 ? 0.22 : 0.06;
+      const assasPlotChance = highRisk ? 0.22 : 0.08;
+      if (Math.random() < assasPlotChance) {
+        evTemplate = WEEKLY_EVENTS.find(e => e.isAssassination);
+      } else if (Math.random() < terrorRisk) {
+        evTemplate = {
+          tag: 'URGENT', cat: 'Urgent', sender: 'Counter-Terrorism Command', replyRequired: true,
+          title: `Terrorist Attack Strikes ${state.countryName}`,
+          body: `Militants hit a major transit hub inside ${state.countryName}. Casualties are confirmed, markets are shaken, and the public demands an immediate response.`,
+          choices: [
+            { kind: 'ACTION · SECURITY RAID', label: 'Launch nationwide counter-terror sweep and freeze militant assets.', fxText: 'Approval +2 · Tension -3 · -1.2B', fx: { approval: 2, tension: -3, treasury: -1.2 } },
+            { kind: 'ACTION · RETALIATE ABROAD', label: 'Authorize retaliatory strike & border closures.', fxText: 'Approval +3 · DEFCON -1 · Tension +14', fx: { approval: 3, defcon: -1, tension: 14 }, neg: true },
+            { kind: 'ACTION · UNITY & AID', label: 'Address the nation, fund victim relief, and convene allies.', fxText: 'Approval +2 · Poll +2 · -0.8B', fx: { approval: 2, poll: 2, treasury: -0.8 } }
+          ]
+        };
+      } else {
+        const normalPool = WEEKLY_EVENTS.filter(e => !e.isAssassination);
+        evTemplate = normalPool[(state.turn + Math.floor(Math.random() * normalPool.length)) % normalPool.length];
+      }
     }
     if (evTemplate) {
       state.inTray.unshift({
@@ -3042,19 +3079,21 @@
     }
     if (state.inTray.length > 60) state.inTray = state.inTray.slice(0, 60);
 
-    // Fresh situation-aware Weekly Intelligence Report
-    state.weeklyIntel = generateWeeklyIntelReport();
-    if (state.weeklyIntel) {
-      state.inTray.unshift({
-        id: 'wi_notice_' + Date.now(),
-        tag: state.weeklyIntel.severity === 'CRITICAL' ? 'URGENT' : 'INTEL',
-        cat: 'Urgent',
-        sender: state.weeklyIntel.source,
-        title: `Intel Report: ${state.weeklyIntel.title}`,
-        meta: `${state.weeklyIntel.source} · Respond in Intel tab (options + directive)`,
-        age: 'new',
-        ageWeeks: 0
-      });
+    // Fresh situation-aware Weekly Intelligence Report (PM Mode only; Opposition uses Underground & Leaks)
+    if (!isOppNow) {
+      state.weeklyIntel = generateWeeklyIntelReport();
+      if (state.weeklyIntel) {
+        state.inTray.unshift({
+          id: 'wi_notice_' + Date.now(),
+          tag: state.weeklyIntel.severity === 'CRITICAL' ? 'URGENT' : 'INTEL',
+          cat: 'Urgent',
+          sender: state.weeklyIntel.source,
+          title: `Intel Report: ${state.weeklyIntel.title}`,
+          meta: `${state.weeklyIntel.source} · Respond in Intel tab (options + directive)`,
+          age: 'new',
+          ageWeeks: 0
+        });
+      }
     }
 
     // Clear week-advanced confirmation banner
@@ -3728,18 +3767,34 @@
 
   /* ==================== VIEW RENDERERS ==================== */
   function renderHeaderAndNav() {
-    const isOppRole = /opposition/i.test(state.role || '');
+    const isOppRole = isOppositionMode();
+    if (isOppRole) ensureOppositionState();
     const stepWord = state.settings.timeStep === 'week' ? 'WEEK' : state.settings.timeStep === 'month' ? 'MONTH' : 'QUARTER';
     const stepShort = state.settings.timeStep === 'week' ? 'W' : state.settings.timeStep === 'month' ? 'M' : 'Q';
-    const shortTitle = isOppRole ? 'OPPOSITION' : (state.titleLabel || 'PM');
+    const shortTitle = isOppRole ? (state.opp?.exiled ? 'EXILE' : 'OPPOSITION') : (state.titleLabel || 'PM');
     const shortParty = (state.party || '').toUpperCase().replace(/\s+COALITION$/,'');
     document.getElementById('hdrEyebrow').textContent =
       `${shortTitle} · ${shortParty} · T${state.term} · ${stepShort}${state.turn}`;
     document.getElementById('hdrDate').textContent =
       `${state.date.day} ${MONTHS[state.date.month]} ${state.date.year}`;
     document.getElementById('hdrSub').textContent = isOppRole
-      ? `Opposition Office · ${COUNTRIES[state.countryKey]?.capital || state.countryName}`
+      ? (state.opp?.exiled ? `Exile Office · Abroad` : `Opposition Leader's Chamber · ${COUNTRIES[state.countryKey]?.capital || state.countryName}`)
       : state.hq;
+
+    const setLbl = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    if (isOppRole) {
+      setLbl('lblDepts', 'Shadow');
+      setLbl('lblRnd', 'Network');
+      setLbl('lblCabinet', 'Factions');
+      setLbl('lblWorld', 'Foreign');
+      setLbl('lblIntel', 'Leaks');
+    } else {
+      setLbl('lblDepts', 'Depts');
+      setLbl('lblRnd', 'R&D');
+      setLbl('lblCabinet', 'Cabinet');
+      setLbl('lblWorld', 'World');
+      setLbl('lblIntel', 'Intel');
+    }
 
     const unreadTotal = state.chats.reduce((acc, c) => acc + (c.unread || 0), 0);
     const badge = document.getElementById('chatBadge');
@@ -3751,14 +3806,18 @@
       btn.setAttribute('aria-selected', target === currentView ? 'true' : 'false');
     });
     const tabOpp = document.getElementById('tabOpposition');
-    if (tabOpp) tabOpp.classList.toggle('hidden', !/opposition/i.test(state.role || ''));
+    if (tabOpp) tabOpp.classList.toggle('hidden', !isOppRole);
 
     // Live red dots for new / pending events across tabs
     const hasHomeEvent = !!state.blackSwan || (state.inTray || []).some(i => i.replyRequired && !i.replied);
     const hasBriefEvent = (state.pmq && !state.pmq.answered) || (state.groups || []).some(g => g.sat < 35);
-    const hasCabEvent = !!state.inquiryActive || (state.cabinet || []).some(c => c.loyalty < 45) || (state.whip && state.whip.hostile >= state.whip.ncThreshold);
+    const hasCabEvent = isOppRole
+      ? ((state.opp?.exposure || 0) >= 75)
+      : (!!state.inquiryActive || (state.cabinet || []).some(c => c.loyalty < 45) || (state.whip && state.whip.hostile >= state.whip.ncThreshold));
     const hasBillEvent = (state.bills || []).some(b => b.status === 'Pending');
-    const hasIntelEvent = !state.weeklyIntel || !state.weeklyIntel.answered;
+    const hasIntelEvent = isOppRole
+      ? !!(state.opp?.assassinationPlot)
+      : (!state.weeklyIntel || !state.weeklyIntel.answered);
     const toggleDot = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !on); };
     toggleDot('dotHome', hasHomeEvent);
     toggleDot('dotBriefings', hasBriefEvent);
@@ -3776,9 +3835,9 @@
     main.classList.toggle('with-sticky-input', showDirectiveBar);
     const dInput = document.getElementById('directiveInput');
     if (dInput) {
-      dInput.placeholder = currentView === 'chat'
-        ? `Issue executive directive for ${state.countryName}...`
-        : 'Type a custom directive...';
+      dInput.placeholder = isOppRole
+        ? `Opposition directive for ${state.countryName}...`
+        : (currentView === 'chat' ? `Issue executive directive for ${state.countryName}...` : 'Type a custom directive...');
     }
 
     const fabLbl = document.getElementById('fabAdvanceLabel');
@@ -3892,10 +3951,49 @@
         ${filteredTray.length > 10 ? `<button type="button" class="btn btn-sm btn-block mt-2" id="btnToggleAllTray">${showAllTray ? 'Show Latest 10' : `Show All Past Events (${filteredTray.length})`}</button>` : ''}
       </div>`;
 
-    return `
-      ${bsHtml}
-      ${thisWeekCard}
+    const isOpp = isOppositionMode();
+    if (isOpp) ensureOppositionState();
+    const o = state.opp || {};
+    const arch = getArch(state.countryKey);
+    const majTarget = Math.floor(s.totalSeats / 2) + 1;
+    const defectorsNeeded = Math.max(0, majTarget - s.loyalMPs);
 
+    const kpiCardHtml = isOpp ? `
+      <div class="card ${o.exposure >= 75 ? 'card-red' : 'card-gold'}" id="oppHomeRingsCard">
+        <div class="card-label" style="flex-wrap:wrap; gap:6px;">
+          <span>${esc(state.flag || '🏳')} Opposition Power Meters</span>
+          <span class="badge ${o.exiled ? 'badge-red' : 'badge-gold'}">${o.exiled ? 'EXILED' : esc(arch.label)}</span>
+        </div>
+        <div class="kpi-top-grid">
+          <div class="kpi-col">
+            <div class="kpi-name">Street Power</div>
+            ${ringGauge(o.streetPower || 0, '#34d399', (o.streetPower || 0) + '%')}
+            <div class="kpi-foot emerald">${esc(getProtestTerm(state.countryKey))}</div>
+          </div>
+          <div class="kpi-col">
+            <div class="kpi-name">Coalition</div>
+            <div class="kpi-big text-gold">${s.loyalMPs}</div>
+            <div class="kpi-foot gold">/ ${majTarget} maj<br><span class="text-dim">${defectorsNeeded ? defectorsNeeded + ' needed' : 'Majority!'}</span></div>
+          </div>
+          <div class="kpi-col">
+            <div class="kpi-name">Mil Backch.</div>
+            ${ringGauge(o.militaryBackchannel || 0, arch.coup === 'Locked' ? '#6b7280' : '#38bdf8', (o.militaryBackchannel || 0) + '%')}
+            <div class="kpi-foot" style="color:${arch.coup==='Locked'?'#9ca3af':'#38bdf8'};">${esc(arch.coup)}</div>
+          </div>
+          <div class="kpi-col">
+            <div class="kpi-name">Heat / Exp.</div>
+            ${ringGauge(o.exposure || 0, (o.exposure || 0) >= 70 ? '#ef4444' : '#f59e0b', (o.exposure || 0) + '%')}
+            <div class="kpi-foot ${(o.exposure || 0) >= 70 ? 'red' : 'gold'}">${(o.exposure || 0) >= 85 ? 'Warrant Risk' : (o.exposure || 0) >= 50 ? 'Watched' : 'Covert'}</div>
+          </div>
+        </div>
+        <div class="status-strip">
+          <span class="chip chip-gold">💼 Black Budget: ${state.currency}${o.blackBudget ?? 4.5}B</span>
+          <span class="chip chip-cyan">📋 Org: ${o.organization ?? 55}%</span>
+          <span class="chip">🎯 PM Approval: ${s.approval}%</span>
+          ${o.assassinationPlot ? `<span class="chip chip-red">⏱ Plot Stage ${o.assassinationPlot.stage}/3 (${o.assassinationPlot.turnsLeft}t)</span>` : ''}
+          ${(o.foreignDebt || []).length ? `<span class="chip chip-red">🌐 ${o.foreignDebt.length} Foreign IOUs</span>` : ''}
+        </div>
+      </div>` : `
       <div class="card">
         <div class="kpi-top-grid">
           <div class="kpi-col">
@@ -3931,7 +4029,38 @@
           <span class="chip">💰 ${state.currency}${s.treasury}B</span>
           ${leakCount ? `<span class="chip chip-red">⚠ ${leakCount} Loyalty Alert</span>` : `<span class="chip chip-emerald">✓ Cabinet Steady</span>`}
         </div>
-      </div>
+      </div>`;
+
+    const bottomOverviewHtml = isOpp ? `
+      <div class="card">
+        <div class="card-label">
+          <span>Shadow Ministries (${(o.shadowMinisters || []).length})</span>
+          <button type="button" class="text-gold text-xs" style="font-weight:700;" data-jump="depts">Open Shadow →</button>
+        </div>
+        <div class="dept-strip">
+          ${(o.shadowMinisters || []).map(sm => `
+            <button type="button" class="dept-tile" data-jump="depts">
+              <div class="dept-tile-head">
+                <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(sm.ministry)}</span>
+                <span class="pct" style="color:${sm.vuln>=65?'var(--emerald)':'var(--amber)'}">${sm.vuln}%</span>
+              </div>
+              <div class="bar-track" style="height:5px;"><div class="bar-fill ${sm.vuln>=65?'bar-emerald':'bar-amber'}" style="width:${sm.vuln}%"></div></div>
+              <div class="dept-tile-name">${esc(sm.issue)}</div>
+            </button>`).join('')}
+        </div>
+      </div>` : `
+      <div class="card">
+        <div class="card-label">
+          <span>Department Overview (${state.depts.length})</span>
+          <button type="button" class="text-gold text-xs" style="font-weight:700;" data-jump="depts">Open Depts →</button>
+        </div>
+        <div class="dept-strip">${deptTiles}</div>
+      </div>`;
+
+    return `
+      ${bsHtml}
+      ${thisWeekCard}
+      ${kpiCardHtml}
 
       <div class="card card-gold" id="manifestoTrackCard">
         <div class="card-label">
@@ -3959,13 +4088,7 @@
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-label">
-          <span>Department Overview (${state.depts.length})</span>
-          <button type="button" class="text-gold text-xs" style="font-weight:700;" data-jump="depts">Open Depts →</button>
-        </div>
-        <div class="dept-strip">${deptTiles}</div>
-      </div>
+      ${bottomOverviewHtml}
 
       <div class="card">
         <div class="card-label">
@@ -3982,6 +4105,37 @@
   }
 
   function renderDepts() {
+    if (isOppositionMode()) {
+      ensureOppositionState();
+      const o = state.opp;
+      const arch = getArch(state.countryKey);
+      return `
+        <div class="section-head">
+          <div>
+            <div class="section-title">Shadow Ministries</div>
+            <div class="section-sub">${esc(state.party)} · ${esc(arch.label)} · Black Budget ${state.currency}${o.blackBudget}B</div>
+          </div>
+          <span class="badge badge-gold">${o.shadowMinisters.length} Shadow Desks</span>
+        </div>
+        <div class="card card-gold">
+          <div class="card-label"><span>Opposition Counter-Policy Desk</span><span class="gold-text">Expose &amp; Undermine</span></div>
+          <div class="text-xs text-dim">Each shadow minister tracks a ruling minister's vulnerability. Expose scandals or publish rival policy briefs to drop PM approval and raise Street Power.</div>
+        </div>
+        ${o.shadowMinisters.map((sm, idx) => `
+          <div class="card">
+            <div class="card-label">
+              <span>${esc(sm.ministry)}</span>
+              <span class="badge ${sm.vuln >= 65 ? 'badge-red' : 'badge-gold'}">Vuln ${sm.vuln}%</span>
+            </div>
+            <div class="text-xs text-dim mb-1">Target: <strong>${esc(sm.rival)}</strong> · Flashpoint: ${esc(sm.issue)}</div>
+            <div class="bar-track mb-2"><div class="bar-fill ${sm.vuln >= 65 ? 'bar-red' : 'bar-amber'}" style="width:${sm.vuln}%"></div></div>
+            <div class="row wrap" style="gap:6px;">
+              <button type="button" class="btn btn-gold btn-sm" data-shadow-expose="${idx}">🗞 Expose Scandal</button>
+              <button type="button" class="btn btn-cyan btn-sm" data-shadow-counter="${idx}">📋 Counter-Policy</button>
+            </div>
+          </div>`).join('')}
+      `;
+    }
     const showLoans = state.settings.loansMode === 'always' || state.stats.treasury < 160 || state.stats.debtPct > 70;
     const loansCard = showLoans ? `
       <div class="card card-gold">
@@ -4186,6 +4340,41 @@
   }
 
   function renderRnd() {
+    if (isOppositionMode()) {
+      ensureOppositionState();
+      const o = state.opp;
+      const arch = getArch(state.countryKey);
+      return `
+        <div class="section-head">
+          <div>
+            <div class="section-title">Network &amp; Mobilization</div>
+            <div class="section-sub">Org ${o.organization}% · Black Budget ${state.currency}${o.blackBudget}B · ${esc(arch.label)}</div>
+          </div>
+          <span class="badge badge-cyan">${o.network.length} Tracks</span>
+        </div>
+        ${o.assassinationPlot ? `
+          <div class="card card-red">
+            <div class="card-label"><span>🎯 Active Covert Plot (IN FLIGHT)</span><span class="badge badge-red">Stage ${o.assassinationPlot.stage}/3</span></div>
+            <div class="text-xs mb-1"><strong>${esc(o.assassinationPlot.stageName || 'Surveillance')}</strong> — Target: ${esc(o.assassinationPlot.target || 'Ruling Leader')}</div>
+            <div class="row-between text-xs text-dim mb-1"><span>Countdown</span><span>${o.assassinationPlot.turnsLeft} turn(s)</span></div>
+            <div class="bar-track mb-2"><div class="bar-fill bar-red" style="width:${Math.min(100, Math.round((o.assassinationPlot.stage / 3) * 100))}%"></div></div>
+            <button type="button" class="btn btn-sm" id="btnAbortOppPlot">Abort Plot</button>
+          </div>` : ''}
+        <div class="card card-gold">
+          <div class="card-label"><span>Underground &amp; Street Infrastructure</span><span class="gold-text">Upgrade to Scale</span></div>
+          ${o.network.map((n, idx) => `
+            <div class="card-inset mb-2">
+              <div class="row-between">
+                <strong style="font-size:13px;">${esc(n.name)}</strong>
+                <span class="badge badge-emerald">Lv ${n.level}%</span>
+              </div>
+              <div class="text-xs text-dim mt-1 mb-1">${esc(n.desc)}</div>
+              <div class="bar-track mb-2"><div class="bar-fill bar-emerald" style="width:${n.level}%"></div></div>
+              <button type="button" class="btn btn-gold btn-sm" data-net-upgrade="${idx}">Expand (+12%) · ${state.currency}${n.cost}B</button>
+            </div>`).join('')}
+        </div>
+      `;
+    }
     return `
       <div class="section-head">
         <div>
@@ -4341,6 +4530,42 @@
 
   function renderCabinet() {
     ensureStrategicState();
+    if (isOppositionMode()) {
+      ensureOppositionState();
+      const o = state.opp;
+      const arch = getArch(state.countryKey);
+      const factions = [
+        { name: 'Party Loyalists', role: 'Parliamentary Whip Wing', loy: Math.min(98, 58 + Math.round(o.organization * 0.3)), note: 'Holds coalition seats together during votes' },
+        { name: 'Street Organizers', role: `${getProtestTerm(state.countryKey)} Captains`, loy: Math.min(98, 45 + Math.round(o.streetPower * 0.45)), note: 'Turns out crowds & defends rallies' },
+        { name: 'Legal Defense Team', role: 'Constitutional Lawyers', loy: Math.min(95, 62 + Math.round((o.network.find(n=>n.id==='net_legal')?.level || 20) * 0.3)), note: 'Fights disqualifications, arrests & bans' },
+        { name: 'Backchannel Generals', role: 'Establishment Contact', loy: o.militaryBackchannel, note: `Coup Viability: ${arch.coup}` }
+      ];
+      return `
+        <div class="section-head">
+          <div>
+            <div class="section-title">Shadow Cabinet &amp; Factions</div>
+            <div class="section-sub">${esc(state.party)} · ${esc(arch.label)} · Heat ${o.exposure}%</div>
+          </div>
+          <span class="badge ${o.militaryBackchannel >= 55 ? 'badge-cyan' : 'badge-gold'}">Mil ${o.militaryBackchannel}%</span>
+        </div>
+        <div class="card card-gold">
+          <div class="card-label"><span>Military Backchannel &amp; Establishment</span><span class="badge badge-cyan">${esc(arch.coup)}</span></div>
+          <div class="text-xs text-dim mb-2">Build backchannel ties with top brass to deter arrests or enable a power-share/coup when PM crises peak. Beware Junta Double-Cross.</div>
+          <div class="bar-track mb-2"><div class="bar-fill bar-cyan" style="width:${o.militaryBackchannel}%"></div></div>
+          <div class="row wrap" style="gap:6px;">
+            <button type="button" class="btn btn-cyan btn-sm" data-opp-mil="meet">🤝 Backchannel Meeting</button>
+            <button type="button" class="btn btn-gold btn-sm" data-opp-mil="promise">🛡 Promise Defense Budget</button>
+            <button type="button" class="btn btn-sm" data-opp-mil="leak">📡 Leak Security Failure</button>
+          </div>
+        </div>
+        ${factions.map(f => `
+          <div class="card">
+            <div class="card-label"><span>${esc(f.name)}</span><span class="badge ${f.loy >= 60 ? 'badge-emerald' : f.loy >= 35 ? 'badge-gold' : 'badge-red'}">${f.loy}%</span></div>
+            <div class="text-xs text-dim mb-1">${esc(f.role)} · ${esc(f.note)}</div>
+            <div class="bar-track"><div class="bar-fill ${f.loy >= 60 ? 'bar-emerald' : f.loy >= 35 ? 'bar-amber' : 'bar-red'}" style="width:${f.loy}%"></div></div>
+          </div>`).join('')}
+      `;
+    }
     const avgLoy = Math.round(state.cabinet.reduce((a,c)=>a+c.loyalty,0) / Math.max(1, state.cabinet.length));
     const tr = state.traits;
     const w = state.whip;
@@ -4667,6 +4892,55 @@
   }
 
   function renderWorld() {
+    if (isOppositionMode()) {
+      ensureOppositionState();
+      const o = state.opp;
+      const arch = getArch(state.countryKey);
+      const ak = getArchKey(state.countryKey);
+      const armsAllowed = ak === 'autocracy' || ak === 'conflict' || ak === 'hybrid';
+      const powers = ['US', 'UK', 'CN', 'RU', 'EU', 'SA', 'TR', 'IR'].filter(k => k !== state.countryKey);
+      return `
+        <div class="section-head">
+          <div>
+            <div class="section-title-gold">Foreign Regime Change</div>
+            <div class="section-sub">Backchannels · Exile &amp; Sanctions · ${esc(arch.label)}</div>
+          </div>
+          <span class="badge badge-red">${(o.foreignDebt || []).length} IOUs</span>
+        </div>
+        <div class="map-hero">
+          <button type="button" class="btn btn-gold" id="btnOpenStrategicMap" style="padding:12px 18px; font-size:12.5px; letter-spacing:0.06em;">
+            🧭 OPEN STRATEGIC MAP →
+          </button>
+          <div class="map-hero-sub">Borders, sanctuaries, regional rivals, and sanctions map</div>
+        </div>
+        <div class="card card-gold">
+          <div class="card-label"><span>Ask Foreign Powers for Backing</span><span class="badge badge-gold">${esc(arch.foreign)}</span></div>
+          <div class="text-xs text-dim mb-2">Every foreign deal leaves a leverage paper trail (Foreign Debt/IOU). If you take power later, backers demand concessions.</div>
+          <div class="field mb-2">
+            <label>Target Foreign Power</label>
+            <select id="oppForeignPower" class="select">
+              ${powers.map(k => `<option value="${k}">${COUNTRIES[k]?.flag || '🌍'} ${esc(COUNTRIES[k]?.name || k)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="two-grid" style="gap:6px;">
+            <button type="button" class="btn btn-gold btn-sm" data-opp-foreign="fund">💵 Covert Funding</button>
+            <button type="button" class="btn btn-red btn-sm" data-opp-foreign="sanctions">⛔ Lobby Sanctions / IMF</button>
+            <button type="button" class="btn btn-cyan btn-sm" data-opp-foreign="intel">🛰 Ask Intel / Leaks</button>
+            <button type="button" class="btn btn-sm" data-opp-foreign="exile">✈ Exile Sanctuary</button>
+          </div>
+          <button type="button" class="btn ${armsAllowed ? 'btn-red' : ''} btn-sm btn-block mt-2" data-opp-foreign="arms" ${armsAllowed ? '' : 'disabled'}>
+            ${armsAllowed ? '🔫 Request Arms / Proxy Backing' : '🔒 Arms / Proxy Backing (Locked in ' + esc(arch.label) + ')'}
+          </button>
+        </div>
+        ${(o.foreignDebt || []).length ? `
+          <div class="card card-red">
+            <div class="card-label"><span>Active Foreign Leverage (IOUs)</span><span class="badge badge-red">${o.foreignDebt.length}</span></div>
+            <div class="row wrap" style="gap:6px;">
+              ${o.foreignDebt.map(d => `<span class="chip chip-red">🌐 ${esc(d)}</span>`).join('')}
+            </div>
+          </div>` : ''}
+      `;
+    }
     return `
       <div class="section-head">
         <div>
@@ -4791,6 +5065,65 @@
   }
 
   function renderIntel() {
+    if (isOppositionMode()) {
+      ensureOppositionState();
+      const o = state.opp;
+      const arch = getArch(state.countryKey);
+      const ak = getArchKey(state.countryKey);
+      const rawIns = COUNTRY_INSURGENTS[state.countryKey];
+      const insurgents = Array.isArray(rawIns) ? rawIns : [rawIns || 'Regional Separatists', 'Underground Militant Wing', 'Border Smuggler Network'];
+      const cellsLv = o.network.find(n => n.id === 'net_cells')?.level || 0;
+      const treasonWarn = ak === 'democracy' ? 'INSTANT TREASON if exposed' : 'Tanks Mainstream Approval & Military Loyalty if leaked';
+      return `
+        <div class="section-head">
+          <div>
+            <div class="section-title">Underground &amp; Leaks</div>
+            <div class="section-sub">Heat ${o.exposure}% · Sleeper Cells ${cellsLv}% · ${esc(arch.label)}</div>
+          </div>
+          <span class="badge ${o.exposure >= 70 ? 'badge-red' : 'badge-gold'}">Heat ${o.exposure}%</span>
+        </div>
+
+        <div class="card card-gold">
+          <div class="card-label"><span>Whistleblowers &amp; Leaks</span><span class="gold-text">Kompromat</span></div>
+          <div class="text-xs text-dim mb-2">Cultivate journalists and civil-service whistleblowers to expose PM assets, wiretaps, and secret contracts.</div>
+          <div class="row wrap" style="gap:6px;">
+            <button type="button" class="btn btn-gold btn-sm" data-opp-leak="dossier">🗞 Drop Asset Dossier</button>
+            <button type="button" class="btn btn-cyan btn-sm" data-opp-leak="audio">🎙 Leak Intercepted Audio</button>
+            <button type="button" class="btn btn-sm" data-opp-leak="press">📰 Tip Foreign Press</button>
+          </div>
+        </div>
+
+        <div class="card card-red">
+          <div class="card-label"><span>🎯 3-Stage Assassination Plot</span><span class="badge badge-red">${o.assassinationPlot ? `Stage ${o.assassinationPlot.stage}/3` : 'Idle'}</span></div>
+          ${o.assassinationPlot ? `
+            <div class="text-xs mb-1"><strong>${esc(o.assassinationPlot.stageName || 'Surveillance')}</strong> · ${o.assassinationPlot.turnsLeft} turn(s) remaining</div>
+            <div class="bar-track mb-2"><div class="bar-fill bar-red" style="width:${Math.min(100, Math.round((o.assassinationPlot.stage / 3) * 100))}%"></div></div>
+            <div class="text-xs text-dim mb-2">Outcomes: <strong>Clean Hit</strong> (PM falls, chaos opens coup/election) · <strong>Botched</strong> (PM gets Unbroken boost + manhunt) · <strong>Exposed Trace</strong> (massive treason hit).</div>
+            <button type="button" class="btn btn-sm" id="btnAbortOppPlot">Abort Plot</button>
+          ` : `
+            <div class="text-xs text-dim mb-2">Multi-turn IN FLIGHT timer: <strong>1. Surveillance → 2. Recruit Insider → 3. Execute Strike</strong>. Costs ${state.currency}2.0B Black Budget.</div>
+            <button type="button" class="btn btn-red btn-sm btn-block" id="btnLaunchOppAssassination">Launch 3-Stage Plot (-${state.currency}2.0B)</button>
+          `}
+        </div>
+
+        <div class="card card-red">
+          <div class="card-label"><span>🏴 Anti-National &amp; Insurgent Ties</span><span class="badge badge-red">${esc(arch.insurgent)}</span></div>
+          <div class="text-xs text-dim mb-2"><strong>${esc(treasonWarn)}</strong>. Country factions: ${insurgents.map(x => `<em>${esc(x)}</em>`).join(', ')}.</div>
+          <div class="field mb-2">
+            <label>Select Faction</label>
+            <select id="oppInsurgentSelect" class="select">
+              ${insurgents.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="two-grid" style="gap:6px;">
+            <button type="button" class="btn btn-red btn-sm" data-opp-insurgent="sabotage">⚡ Grid/Rail Sabotage</button>
+            <button type="button" class="btn btn-sm" data-opp-insurgent="safehouse">🏚 Safe-House Deal</button>
+            <button type="button" class="btn btn-red btn-sm" data-opp-insurgent="offensive">🔥 Joint Offensive</button>
+            <button type="button" class="btn btn-sm" data-opp-insurgent="ceasefire">🤝 Tactical Ceasefire</button>
+          </div>
+        </div>
+      `;
+    }
     ensureStrategicState();
     if (!state.weeklyIntel) state.weeklyIntel = generateWeeklyIntelReport();
     const wi = state.weeklyIntel;
@@ -4924,29 +5257,74 @@
 
   function renderOpposition() {
     ensureStrategicState();
+    ensureOppositionState();
+    const o = state.opp;
+    const arch = getArch(state.countryKey);
+    const ak = getArchKey(state.countryKey);
+    const protestTerm = getProtestTerm(state.countryKey);
+    const ladder = [
+      'Press Conference',
+      'Local Rally',
+      ak === 'hybrid' || state.countryKey === 'PK' ? 'Long March' : 'Capital March',
+      protestTerm,
+      'Civil Disobedience'
+    ];
+    const curLvl = clamp(o.rallyLevel || 0, 0, ladder.length - 1);
+    const nextLbl = curLvl < ladder.length - 1 ? ladder[curLvl + 1] : 'Peak Escalation';
+    const voncLocked = ak === 'autocracy' || ak === 'monarchy';
+    const coupLocked = ak === 'democracy';
+    const majTarget = Math.floor((state.stats.totalSeats || 336) / 2) + 1;
+    const defectorsNeeded = Math.max(0, majTarget - (state.stats.loyalMPs || 0));
+
     return `
       <div class="section-head">
         <div>
-          <div class="section-title">Opposition Leader Command</div>
-          <div class="section-sub">${esc(state.countryName)} · ${esc(state.party)} · Shadow Government</div>
+          <div class="section-title">Opposition Command</div>
+          <div class="section-sub">${esc(state.countryName)} · ${esc(state.party)} · ${o.exiled ? 'EXILE OFFICE' : 'Shadow Government'}</div>
+        </div>
+        <span class="badge ${o.exiled ? 'badge-red' : 'badge-gold'}">${esc(arch.label)}</span>
+      </div>
+
+      <div class="card card-gold" id="oppArchetypeMatrixCard">
+        <div class="card-label"><span>Regime Archetype Matrix</span><span class="gold-text">${esc(arch.label)}</span></div>
+        <div class="kpi-mini-grid" style="margin-top:4px;">
+          <div class="kpi-mini"><div class="kpi-mini-label">No-Conf</div><div class="kpi-mini-val ${voncLocked?'text-red':'text-emerald'}" style="font-size:11px;">${esc(arch.vonc)}</div></div>
+          <div class="kpi-mini"><div class="kpi-mini-label">${esc(protestTerm.split(' ')[0])}</div><div class="kpi-mini-val text-gold" style="font-size:11px;">${esc(arch.protest)}</div></div>
+          <div class="kpi-mini"><div class="kpi-mini-label">Coup</div><div class="kpi-mini-val ${coupLocked?'text-red':'text-cyan'}" style="font-size:11px;">${esc(arch.coup)}</div></div>
+          <div class="kpi-mini"><div class="kpi-mini-label">Foreign</div><div class="kpi-mini-val" style="font-size:11px;">${esc(arch.foreign)}</div></div>
         </div>
       </div>
 
       ${renderAssemblyCard()}
 
+      <div class="card" id="oppProtestLadderCard">
+        <div class="card-label"><span>A. ${esc(protestTerm)} Escalation</span><span class="badge badge-emerald">Street ${o.streetPower}%</span></div>
+        <div class="row wrap mb-2" style="gap:4px;">
+          ${ladder.map((st, idx) => `<span class="chip ${idx <= curLvl ? 'chip-gold' : ''}" style="font-size:9.5px; padding:2px 6px;">${idx + 1}. ${esc(st)}</span>`).join('')}
+        </div>
+        <div class="row wrap" style="gap:6px;">
+          <button type="button" class="btn btn-gold btn-sm" id="btnOppEscalate">📢 Escalate → ${esc(nextLbl)}</button>
+          <button type="button" class="btn btn-sm" id="btnOppDeescalate">Pause / Stand Down</button>
+        </div>
+      </div>
+
       <div class="card card-red" id="oppositionCommandCard">
         <div class="card-label">
-          <span>⚖ Shadow Cabinet &amp; Direct Action</span>
-          <span class="badge badge-gold">Opposition</span>
+          <span>B–F. Direct Action &amp; Regime Levers</span>
+          <span class="badge badge-gold">Heat ${o.exposure}%</span>
         </div>
-        <div class="text-xs text-dim mb-2">As <strong>Leader of Opposition</strong> (${esc(state.party)}), challenge the ruling government under <em>${esc(state.governance?.constitution || 'national law')}</em>.</div>
+        <div class="text-xs text-dim mb-2">Seats Held: <strong>${state.stats.loyalMPs}</strong> / ${majTarget} maj (${defectorsNeeded} defectors needed) · Military Backchannel: <strong>${o.militaryBackchannel}%</strong></div>
         <div class="two-grid mb-2" style="gap:6px;">
           <button type="button" class="btn btn-sm" data-opp-cmd="coalition">🤝 Build Coalition</button>
-          <button type="button" class="btn btn-sm btn-gold" data-opp-cmd="vonc">⚖ No-Confidence Vote</button>
-          <button type="button" class="btn btn-sm" data-opp-cmd="strike">📢 General Strike</button>
+          <button type="button" class="btn btn-sm ${voncLocked ? '' : 'btn-gold'}" data-opp-cmd="vonc" ${voncLocked ? 'disabled' : ''}>${voncLocked ? '🔒 No-Conf (Locked)' : '⚖ No-Confidence Vote'}</button>
+          <button type="button" class="btn btn-sm" data-opp-cmd="poach">💸 Poach Backbenchers</button>
           <button type="button" class="btn btn-sm" data-opp-cmd="leak">🗞 Leak Scandal</button>
-          <button type="button" class="btn btn-sm btn-red" data-opp-cmd="assassinate">🎯 Plot Assassination</button>
-          <button type="button" class="btn btn-sm btn-red" data-opp-cmd="coup">🪖 Military Coup</button>
+          <button type="button" class="btn btn-sm btn-red" data-opp-cmd="assassinate">🎯 3-Stage Assassination</button>
+          <button type="button" class="btn btn-sm btn-red" data-opp-cmd="coup">${coupLocked ? '⚠ Coup (Near 0%)' : '🪖 Military Coup'}</button>
+        </div>
+        <div class="two-grid mb-2" style="gap:6px;">
+          <button type="button" class="btn btn-cyan btn-sm" data-jump="world">🌐 Foreign Backing →</button>
+          <button type="button" class="btn btn-red btn-sm" data-jump="intel">🏴 Insurgents / Leaks →</button>
         </div>
         <div class="row" style="gap:6px;">
           <input id="oppDirectiveInput" type="text" class="input" placeholder="Opposition directive (e.g. boycott budget, rally capital)…" />
@@ -5551,6 +5929,189 @@
   }
 
   /* ==================== EXPANDED STRATEGIC SYSTEMS ==================== */
+  /* ==================== REGIME ARCHETYPES & OPPOSITION ENGINE ==================== */
+  const REGIME_ARCHETYPES = {
+    democracy: {
+      label: 'Established Democracy', badge: 'badge-emerald',
+      nc: 'high', rally: 'medium', coup: 'near0', foreign: 'low', insurgent: 'treason',
+      desc: 'Strong courts & elections. Votes & protests rule; coups or insurgent ties trigger instant arrest/treason.'
+    },
+    hybrid: {
+      label: 'Hybrid / Weak-Institution', badge: 'badge-gold',
+      nc: 'high', rally: 'very_high', coup: 'high', foreign: 'high', insurgent: 'medium',
+      desc: 'Coalition horse-trading, mass hartals/marches, powerful military establishment, and active foreign backchannels.'
+    },
+    autocracy: {
+      label: 'One-Party / Autocracy', badge: 'badge-red',
+      nc: 'locked', rally: 'high_risk', coup: 'med_high', foreign: 'high', insurgent: 'high',
+      desc: 'Rubber-stamp assembly blocks No-Confidence. Underground mobilization, elite coups, and foreign backing dominate.'
+    },
+    monarchy: {
+      label: 'Monarchy / Absolute', badge: 'badge-gold',
+      nc: 'locked', rally: 'low_med', coup: 'medium', foreign: 'medium', insurgent: 'medium',
+      desc: 'No parliamentary PM vote. Palace factions, clerical/youth unrest, and regional rivals drive change.'
+    },
+    conflict: {
+      label: 'Conflict / Fragile State', badge: 'badge-red',
+      nc: 'low', rally: 'medium', coup: 'high', foreign: 'very_high', insurgent: 'very_high',
+      desc: 'Fractured institutions. Warlords, proxy arms, foreign backing, and insurgent alliances decide power.'
+    }
+  };
+
+  const COUNTRY_ARCHETYPE = {
+    UK: 'democracy', US: 'democracy', DE: 'democracy', JP: 'democracy', AU: 'democracy',
+    CA: 'democracy', FR: 'democracy', IT: 'democracy', GR: 'democracy', KR: 'democracy',
+    NZ: 'democracy', SG: 'democracy', CL: 'democracy',
+    PK: 'hybrid', TR: 'hybrid', BR: 'hybrid', NG: 'hybrid', AR: 'hybrid',
+    ZA: 'hybrid', ID: 'hybrid', MY: 'hybrid', CO: 'hybrid', PA: 'hybrid',
+    KZ: 'hybrid', GE: 'hybrid', AM: 'hybrid', IN: 'hybrid',
+    CN: 'autocracy', RU: 'autocracy', KP: 'autocracy', BY: 'autocracy', VE: 'autocracy',
+    IR: 'autocracy', UZ: 'autocracy', AZ: 'autocracy', USSR_EX: 'autocracy', EG: 'autocracy',
+    SA: 'monarchy', MA: 'monarchy',
+    AF: 'conflict', PS: 'conflict', UA: 'conflict'
+  };
+
+  const COUNTRY_INSURGENTS = {
+    PK: 'Border Separatists & Militant Wing', IN: 'Regional Insurgent Front',
+    AF: 'Armed Resistance Commanders', PS: 'Cross-Faction Armed Brigades',
+    UA: 'Breakaway Sabotage Network', RU: 'Underground Partisan Cells',
+    CN: 'Separatist & Exile Networks', IR: 'Border Opposition Militias',
+    TR: 'Outlawed Separatist Cells', CO: 'Guerrilla & Cartel Factions',
+    VE: 'Defector Rebel Front', NG: 'Delta Militant Syndicates',
+    ID: 'Archipelago Separatist Front', MY: 'Clandestine Border Network',
+    SA: 'Sectarian Dissident Cells', EG: 'Sinai Underground Network'
+  };
+
+  function isOppositionMode() { return !!state && /opposition/i.test(state.role || ''); }
+  function getArchKey(ck) { return COUNTRY_ARCHETYPE[ck || state?.countryKey] || 'hybrid'; }
+  function getArch(ck) { return REGIME_ARCHETYPES[getArchKey(ck)] || REGIME_ARCHETYPES.hybrid; }
+  function getProtestTerm(ck) {
+    const k = ck || state?.countryKey;
+    if (k === 'PK' || k === 'IN') return 'Hartal / Chakka Jam';
+    if (k === 'FR' || k === 'AR' || k === 'GR' || k === 'CL' || k === 'IT') return 'General Strike';
+    if (k === 'CN') return 'Long March / Civic Protest';
+    return 'Mass Protest';
+  }
+
+  const OPP_WEEKLY_EVENTS = [
+    {
+      tag: 'URGENT', cat: 'Urgent', sender: 'Party Street Desk', replyRequired: true,
+      title: 'Police Crackdown on Opposition Rally',
+      body: 'Riot police deployed tear gas and detained dozens of organizers outside the main square. Cameras captured the clash live.',
+      choices: [
+        { kind: 'ESCALATE · MARTYR MARCH', label: 'Turn the crackdown into a nationwide sympathy rally.', fxText: 'Street Power +10 · Exposure +6 · PM Approval -3', oppFx: { street: 10, exposure: 6, pmApp: -3 } },
+        { kind: 'LEGAL · COURT PETITION', label: 'File emergency writ and demand detainees’ release.', fxText: 'Org +6 · Street +3 · Exposure -2', oppFx: { org: 6, street: 3, exposure: -2 } },
+        { kind: 'TACTICAL · REGROUP', label: 'Pull cadres back and move comms underground.', fxText: 'Exposure -8 · Street -3', oppFx: { exposure: -8, street: -3 } }
+      ]
+    },
+    {
+      tag: 'CABINET', cat: 'Cabinet', sender: 'Whip Backchannel', replyRequired: true,
+      title: 'Ruling-Party MP Offers to Defect',
+      body: 'A dissatisfied ruling backbencher quietly asked to cross the floor in exchange for a future ministry or campaign protection.',
+      choices: [
+        { kind: 'DEAL · PROMISE SEAT', label: 'Welcome them into your coalition with a future pledge.', fxText: 'Seats +4 · Exposure +3 · Budget -0.6B', oppFx: { seats: 4, exposure: 3, budget: -0.6 } },
+        { kind: 'LEVERAGE · RECORD PROOF', label: 'Demand they leak one ruling-cabinet memo first.', fxText: 'Street +5 · PM Approval -2 · Exposure +4', oppFx: { street: 5, pmApp: -2, exposure: 4 } },
+        { kind: 'DECLINE · KEEP CLEAN', label: 'Refuse horse-trading to protect credibility.', fxText: 'Org +4 · Exposure -3', oppFx: { org: 4, exposure: -3 } }
+      ]
+    },
+    {
+      tag: 'URGENT', cat: 'Media', sender: 'Foreign Embassy Contact', replyRequired: true,
+      title: 'Foreign Envoy Requests Secret Meeting',
+      body: 'A senior foreign diplomat offered covert media grants and intelligence on the PM’s offshore assets in return for future alignment.',
+      choices: [
+        { kind: 'ACCEPT · COVERT AID', label: 'Take the dossier and funding via third-party cutout.', fxText: 'Black Budget +1.8B · Exposure +12 · Leverage +1', oppFx: { budget: 1.8, exposure: 12, foreignDebt: true } },
+        { kind: 'PARTIAL · INTEL ONLY', label: 'Accept leaked documents only, refuse cash.', fxText: 'Street +4 · Exposure +6 · PM Approval -2', oppFx: { street: 4, exposure: 6, pmApp: -2 } },
+        { kind: 'REFUSE · STAY SOVEREIGN', label: 'Decline to avoid foreign-agent charges.', fxText: 'Military +4 · Exposure -5', oppFx: { mil: 4, exposure: -5 } }
+      ]
+    },
+    {
+      tag: 'MEDIA', cat: 'Media', sender: 'Investigative Desk', replyRequired: true,
+      title: 'Media Leak Exposes PM’s Hidden Assets',
+      body: 'Journalists just sent you verified property deeds tied to the ruling PM’s inner circle before tonight’s prime-time broadcast.',
+      choices: [
+        { kind: 'DROP · LIVE PRESSER', label: 'Release the dossier live and demand resignation.', fxText: 'Street +8 · PM Approval -5 · Exposure +3', oppFx: { street: 8, pmApp: -5, exposure: 3 } },
+        { kind: 'COURT · FILE REFERENCE', label: 'Submit it to anti-graft courts for disqualification.', fxText: 'Seats +2 · Org +4 · Exposure +1', oppFx: { seats: 2, org: 4, exposure: 1 } },
+        { kind: 'HOLD · ELECTION TIMING', label: 'Keep it locked until the peak campaign window.', fxText: 'Org +5 · Exposure -2', oppFx: { org: 5, exposure: -2 } }
+      ]
+    },
+    {
+      tag: 'URGENT', cat: 'Cabinet', sender: 'Legal Defense Team', replyRequired: true,
+      title: 'Court Disqualifies Key Opposition Ally',
+      body: 'A surprise tribunal verdict disqualified one of your top organizers on a technicality, shrinking your active floor voice.',
+      choices: [
+        { kind: 'BOYCOTT · ASSEMBLY WALKOUT', label: 'Lead a televised walkout to delegitimize the ruling.', fxText: 'Street +7 · Seats -1 · Exposure +4', oppFx: { street: 7, seats: -1, exposure: 4 } },
+        { kind: 'APPEAL · SUPREME BENCH', label: 'Fund a rapid constitutional appeal team.', fxText: 'Budget -0.5B · Org +5 · Exposure -2', oppFx: { budget: -0.5, org: 5, exposure: -2 } },
+        { kind: 'MILITARY · SIGNAL UNREST', label: 'Quietly warn establishment figures of instability.', fxText: 'Military +6 · Exposure +7', oppFx: { mil: 6, exposure: 7 } }
+      ]
+    }
+  ];
+
+  function ensureOppositionState() {
+    if (!state) return;
+    const ak = getArchKey(state.countryKey);
+    if (!state.opp || typeof state.opp !== 'object') {
+      const milStart = ak === 'hybrid' ? 48 : ak === 'conflict' ? 42 : ak === 'autocracy' ? 18 : ak === 'monarchy' ? 20 : 5;
+      state.opp = {
+        streetPower: 38,
+        militaryBackchannel: milStart,
+        exposure: 12,
+        organization: 55,
+        blackBudget: 4.5,
+        exiled: false,
+        rallyLevel: 0,
+        foreignDebt: [],
+        assassinationPlot: null,
+        network: [
+          { id: 'net_log', name: 'Protest Logistics & Buses', level: 28, cost: 0.6, desc: 'Boosts rally/hartal turnout & Street Power' },
+          { id: 'net_comms', name: 'Encrypted Comms & VPN Mesh', level: 34, cost: 0.5, desc: 'Cuts Exposure/Heat and survives internet cuts' },
+          { id: 'net_media', name: 'Media & Bot Farm Amplification', level: 22, cost: 0.7, desc: 'Weakens PM approval & spreads asset leaks' },
+          { id: 'net_legal', name: 'Legal Defense & Bail Fund', level: 30, cost: 0.5, desc: 'Protects allies from arrests & disqualifications' },
+          { id: 'net_cells', name: 'Sleeper Cells & Underground', level: 12, cost: 0.9, desc: 'Unlocks deep covert plots & sabotage capacity' }
+        ],
+        shadowMinisters: [
+          { id: 'sm1', ministry: 'Finance & Economy', rival: 'Ruling Finance Minister', vuln: 68, issue: 'Inflation & FX debt scandal' },
+          { id: 'sm2', ministry: 'Interior & Police', rival: 'Ruling Interior Minister', vuln: 54, issue: 'Crackdown brutality & wiretaps' },
+          { id: 'sm3', ministry: 'Energy & Power', rival: 'Ruling Energy Minister', vuln: 72, issue: 'Grid outages & tariff hikes' },
+          { id: 'sm4', ministry: 'Defense & Security', rival: 'Ruling Defense Minister', vuln: 38, issue: 'Border lapses & procurement' }
+        ]
+      };
+    }
+    if (!Array.isArray(state.opp.foreignDebt)) state.opp.foreignDebt = [];
+    if (!Array.isArray(state.opp.network)) state.opp.network = [];
+    if (!Array.isArray(state.opp.shadowMinisters)) state.opp.shadowMinisters = [];
+    // Purge legacy PM briefing clutter when switching into Opposition Mode
+    if (isOppositionMode() && Array.isArray(state.inTray)) {
+      state.inTray = state.inTray.filter(i => !/Tempest Drone|Infrastructure cost overrun|Defense SIGINT|Radar & Border Activity|Supply Route Sabotage|Hypersonic/i.test(i.title || ''));
+    }
+  }
+
+  function applyOppFx(fx = {}, label = '') {
+    ensureOppositionState();
+    const o = state.opp;
+    if (fx.street) o.streetPower = clamp(o.streetPower + fx.street, 0, 100);
+    if (fx.mil) o.militaryBackchannel = clamp(o.militaryBackchannel + fx.mil, 0, 100);
+    if (fx.exposure) o.exposure = clamp(o.exposure + fx.exposure, 0, 100);
+    if (fx.org) o.organization = clamp(o.organization + fx.org, 0, 100);
+    if (fx.budget) o.blackBudget = Number(Math.max(0, o.blackBudget + fx.budget).toFixed(1));
+    if (fx.seats) {
+      const total = state.stats.totalSeats || 336;
+      state.stats.loyalMPs = clamp(state.stats.loyalMPs + fx.seats, 1, total);
+    }
+    if (fx.pmApp) state.stats.approval = clamp(state.stats.approval + fx.pmApp, 5, 95);
+    if (fx.foreignDebt) {
+      const tag = typeof fx.foreignDebt === 'string' ? fx.foreignDebt : 'Foreign Envoy';
+      if (!o.foreignDebt.includes(tag)) o.foreignDebt.push(tag);
+    }
+    if (label) {
+      state.inTray.unshift({ id: 'op_' + Date.now() + Math.floor(Math.random()*99), tag: 'OUTCOME', cat: 'Cabinet', sender: 'Opposition HQ', title: label, meta: `Turn ${state.turn} · Street ${o.streetPower}% · Heat ${o.exposure}%`, age: 'now', ageWeeks: 0 });
+    }
+    if (o.exposure >= 100 && !o.exiled) {
+      o.exiled = true;
+      state.headlines.unshift(`CRACKDOWN: Warrant issued for ${state.leaderName || 'Opposition Leader'} — operating from Exile Office!`);
+      showToast('HEAT 100%! Arrest warrant issued — moved to Exile Office.');
+    }
+  }
+
   function ensureStrategicState() {
     if (!state) return;
     if (Array.isArray(state.covertOps)) {
@@ -5660,6 +6221,7 @@
         state.budget._pmExpanded = true;
       }
     }
+    if (isOppositionMode()) ensureOppositionState();
   }
 
   function openEmergencyControlsModal() {
@@ -7057,7 +7619,8 @@
               btn.onclick = () => {
                 const ch = item.choices[Number(btn.dataset.briefIdx)];
                 if (!ch) return;
-                if (ch.fx) applyFx(ch.fx, `${item.title.slice(0, 32)}: ${ch.kind || 'Decision'}`);
+                if (ch.oppFx) applyOppFx(ch.oppFx, `${item.title.slice(0, 32)}: ${ch.kind || 'Decision'}`);
+                else if (ch.fx) applyFx(ch.fx, `${item.title.slice(0, 32)}: ${ch.kind || 'Decision'}`);
                 item.replied = true;
                 item.chosenLabel = `${ch.kind}: ${ch.label}`;
                 item.meta = `Replied · ${ch.fxText || 'Logged'}`;
@@ -7530,23 +8093,221 @@
     };
     document.querySelectorAll('[data-opp-cmd]').forEach(b => {
       b.onclick = () => {
+        ensureOppositionState();
         const cmd = b.dataset.oppCmd;
-        if (cmd === 'vonc') { openNoConfidenceModal(); return; }
-        if (cmd === 'assassinate') { openCovertOpModal(state.countryKey); return; }
-        if (cmd === 'coup') { openCoupCrisisModal('Opposition Military Network'); return; }
-        if (cmd === 'coalition') {
-          applyFx({ poll: 3, loyalty: 2, approval: 1 }, 'Opposition Coalition Built');
-          state.headlines.unshift(`OPPOSITION: ${state.leaderName || state.party} unites rival parties into a joint shadow bloc.`);
-          showToast('Coalition strengthened (+3% poll)');
-        } else if (cmd === 'strike') {
-          applyFx({ growth: -0.3, tension: 6, poll: 2 }, 'Opposition General Strike Called');
-          state.headlines.unshift(`STRIKES: Nationwide protest called by Opposition Leader ${state.leaderName || state.party}!`);
-          showToast('General strike launched (+2% poll)');
-        } else if (cmd === 'leak') {
-          applyFx({ sleaze: 3, poll: 2, tension: 4 }, 'Opposition Leaked Government Scandal');
-          state.headlines.unshift(`LEAK: Opposition dossier exposes cabinet spending scandal.`);
-          showToast('Scandal leaked (+3 sleaze on gov)');
+        const ak = getArchKey(state.countryKey);
+        if (cmd === 'vonc') {
+          if (ak === 'autocracy' || ak === 'monarchy') { showToast('No-Confidence locked under this regime archetype.'); return; }
+          openNoConfidenceModal(); return;
         }
+        if (cmd === 'assassinate') { setView('intel'); showToast('Open 3-Stage Assassination Plot below.'); return; }
+        if (cmd === 'coup') {
+          if (ak === 'democracy') {
+            applyOppFx({ exposure: 28, mil: -10, street: -10 }, 'Failed Coup Plot Exposed (Democracy)');
+            state.headlines.unshift(`TREASON PROBE: Security agencies expose alleged coup contacts linked to ${state.leaderName || state.party}.`);
+            showToast('Democracy coup failed — massive Heat spike!');
+          } else if (state.opp.militaryBackchannel >= 55) {
+            const doubleCross = Math.random() < 0.35;
+            if (doubleCross) {
+              state.opp.exiled = true;
+              applyOppFx({ exposure: 35, street: -15 }, 'Junta Double-Cross! Generals Seized Power Alone');
+              state.headlines.unshift(`JUNTA DOUBLE-CROSS: Generals ousted the PM and issued warrants for ${state.party}!`);
+              showToast('Junta double-crossed you — forced into Exile Office!');
+            } else {
+              state.role = 'Head of Government';
+              state.stats.loyalMPs = Math.floor((state.stats.totalSeats || 336) * 0.54);
+              applyFx({ approval: 4, tension: 12 }, 'Power-Share Coup: Became Puppet PM');
+              state.headlines.unshift(`POWER-SHARE: ${state.leaderName || state.party} takes office with military veto over defense.`);
+              showToast('Power-Share succeeded! You are now PM (Military holds veto).');
+              currentView = 'home';
+            }
+          } else {
+            openCoupCrisisModal('Opposition Military Network'); return;
+          }
+        } else if (cmd === 'coalition') {
+          applyOppFx({ seats: 4, org: 5, pmApp: -2 }, 'Opposition Coalition Strengthened (+4 seats)');
+          state.headlines.unshift(`OPPOSITION: ${state.leaderName || state.party} unites rival parties into a joint shadow bloc.`);
+          showToast('Coalition strengthened (+4 seats)');
+        } else if (cmd === 'poach') {
+          if (state.opp.blackBudget < 0.8) { showToast('Need more Black Budget (seek Foreign Funding or events).'); return; }
+          applyOppFx({ seats: 3, budget: -0.8, exposure: 6, pmApp: -1 }, 'Poached 3 Ruling Backbenchers');
+          state.headlines.unshift(`DEFECTIONS: Three ruling MPs cross the floor to join ${state.party}.`);
+          showToast('3 backbenchers defected (+3 seats)');
+        } else if (cmd === 'leak') {
+          applyOppFx({ pmApp: -4, street: 5, exposure: 5 }, 'Opposition Leaked Government Scandal');
+          applyFx({ sleaze: 2, tension: 3 }, '');
+          state.headlines.unshift(`LEAK: Opposition dossier exposes cabinet spending scandal.`);
+          showToast('Scandal leaked (+5 Street, -4 PM App)');
+        }
+        saveState(); render();
+      };
+    });
+
+    // A. Protest / Hartal / Strike Escalation Ladder
+    const btnOppEsc = document.getElementById('btnOppEscalate');
+    if (btnOppEsc) btnOppEsc.onclick = () => {
+      ensureOppositionState();
+      const o = state.opp;
+      const ak = getArchKey(state.countryKey);
+      o.rallyLevel = Math.min(4, (o.rallyLevel || 0) + 1);
+      const heatAdd = ak === 'autocracy' ? 14 : ak === 'monarchy' ? 12 : 6;
+      const strAdd = ak === 'hybrid' ? 11 : 8;
+      applyOppFx({ street: strAdd, pmApp: -3, exposure: heatAdd, org: 2 }, `Escalated ${getProtestTerm(state.countryKey)} (Step ${o.rallyLevel + 1}/5)`);
+      state.headlines.unshift(`${getProtestTerm(state.countryKey).toUpperCase()}: ${state.party} escalates street mobilization across ${state.countryName}!`);
+      showToast(`Escalated! +${strAdd}% Street Power`);
+      saveState(); render();
+    };
+    const btnOppDeesc = document.getElementById('btnOppDeescalate');
+    if (btnOppDeesc) btnOppDeesc.onclick = () => {
+      ensureOppositionState();
+      state.opp.rallyLevel = Math.max(0, (state.opp.rallyLevel || 0) - 1);
+      applyOppFx({ exposure: -8, street: -4 }, 'Paused Street Escalation (Heat Cools)');
+      showToast('Stood down — Heat reduced by 8%');
+      saveState(); render();
+    };
+
+    // Shadow Ministries buttons (Depts tab in Opposition Mode)
+    document.querySelectorAll('[data-shadow-expose]').forEach(btn => {
+      btn.onclick = () => {
+        ensureOppositionState();
+        const sm = state.opp.shadowMinisters[Number(btn.dataset.shadowExpose)];
+        if (!sm) return;
+        sm.vuln = clamp(sm.vuln - 12, 15, 95);
+        applyOppFx({ pmApp: -3, street: 5, exposure: 4 }, `Exposed ${sm.rival}: ${sm.issue}`);
+        state.headlines.unshift(`SHADOW DOSSIER: ${state.party} exposes ${sm.ministry} scandal — ${sm.issue}.`);
+        showToast(`Exposed ${sm.rival}!`);
+        saveState(); render();
+      };
+    });
+    document.querySelectorAll('[data-shadow-counter]').forEach(btn => {
+      btn.onclick = () => {
+        ensureOppositionState();
+        const sm = state.opp.shadowMinisters[Number(btn.dataset.shadowCounter)];
+        if (!sm) return;
+        sm.vuln = clamp(sm.vuln + 8, 15, 95);
+        applyOppFx({ seats: 1, org: 4, pmApp: -1 }, `Counter-Policy Published: ${sm.ministry}`);
+        showToast(`Counter-policy boosted org & +1 seat!`);
+        saveState(); render();
+      };
+    });
+
+    // Network & Mobilization upgrades (R&D tab in Opposition Mode)
+    document.querySelectorAll('[data-net-upgrade]').forEach(btn => {
+      btn.onclick = () => {
+        ensureOppositionState();
+        const n = state.opp.network[Number(btn.dataset.netUpgrade)];
+        if (!n) return;
+        if (state.opp.blackBudget < n.cost) { showToast(`Need ${state.currency}${n.cost}B Black Budget.`); return; }
+        n.level = clamp(n.level + 12, 0, 100);
+        const fx = { budget: -n.cost, org: 3 };
+        if (n.id === 'net_comms') fx.exposure = -6;
+        if (n.id === 'net_log') fx.street = 6;
+        if (n.id === 'net_media') fx.pmApp = -2;
+        applyOppFx(fx, `Upgraded ${n.name} (${n.level}%)`);
+        showToast(`${n.name} → ${n.level}%`);
+        saveState(); render();
+      };
+    });
+
+    // Shadow Cabinet Military Backchannel buttons
+    document.querySelectorAll('[data-opp-mil]').forEach(btn => {
+      btn.onclick = () => {
+        ensureOppositionState();
+        const act = btn.dataset.oppMil;
+        const ak = getArchKey(state.countryKey);
+        if (act === 'meet') {
+          applyOppFx({ mil: ak === 'democracy' ? 2 : 9, exposure: ak === 'democracy' ? 12 : 6 }, 'Backchannel Meeting with Generals');
+          showToast(ak === 'democracy' ? 'Risky contact (+2% Mil, +12% Heat)' : 'Generals met quietly (+9% Mil)');
+        } else if (act === 'promise') {
+          applyOppFx({ mil: ak === 'democracy' ? 1 : 12, exposure: 5 }, 'Promised Defense Budget & Immunity');
+          showToast('Defense pledge sent to top brass');
+        } else if (act === 'leak') {
+          applyOppFx({ mil: 6, pmApp: -3, exposure: 4 }, 'Leaked Security Failure to Establishment');
+          showToast('Security failure leaked to brass');
+        }
+        saveState(); render();
+      };
+    });
+
+    // Foreign Regime Change actions (World tab in Opposition Mode)
+    document.querySelectorAll('[data-opp-foreign]').forEach(btn => {
+      btn.onclick = () => {
+        ensureOppositionState();
+        const act = btn.dataset.oppForeign;
+        const sel = document.getElementById('oppForeignPower');
+        const pk = sel ? sel.value : 'US';
+        const pname = COUNTRIES[pk]?.name || pk;
+        if (act === 'fund') {
+          applyOppFx({ budget: 3.0, exposure: 10, foreignDebt: `${pname} (Funding)` }, `Covert Funding from ${pname} (+${state.currency}3.0B)`);
+          showToast(`+${state.currency}3.0B from ${pname} (IOU logged)`);
+        } else if (act === 'sanctions') {
+          applyOppFx({ pmApp: -5, street: 6, exposure: 7, foreignDebt: `${pname} (Sanctions Lobby)` }, `Lobbied ${pname} for Sanctions / IMF Freeze`);
+          state.headlines.unshift(`DIPLOMACY: ${pname} warns ${state.countryName} government of sanctions & credit freeze.`);
+          showToast(`${pname} pressured PM (-5% PM App)`);
+        } else if (act === 'intel') {
+          applyOppFx({ pmApp: -4, mil: 4, exposure: 8, foreignDebt: `${pname} (Intel Leak)` }, `Received Kompromat Dossier from ${pname}`);
+          showToast(`Got PM kompromat from ${pname}!`);
+        } else if (act === 'exile') {
+          applyOppFx({ exposure: -12, foreignDebt: `${pname} (Exile Sanctuary)` }, `Secured Exile Sanctuary in ${pname}`);
+          showToast(`Exile sanctuary secured in ${pname}`);
+        } else if (act === 'arms') {
+          applyOppFx({ street: 10, mil: 5, exposure: 18, foreignDebt: `${pname} (Arms/Proxy)` }, `Arms / Proxy Backing from ${pname}`);
+          showToast(`Proxy backing secured (+18% Heat!)`);
+        }
+        saveState(); render();
+      };
+    });
+
+    // Underground & Leaks + 3-Stage Assassination + Insurgent Ties (Intel tab in Opposition Mode)
+    document.querySelectorAll('[data-opp-leak]').forEach(btn => {
+      btn.onclick = () => {
+        ensureOppositionState();
+        const act = btn.dataset.oppLeak;
+        if (act === 'dossier') applyOppFx({ pmApp: -4, street: 5, exposure: 5 }, 'Dropped PM Asset Dossier');
+        else if (act === 'audio') applyOppFx({ pmApp: -5, street: 7, exposure: 7 }, 'Leaked Intercepted Audio Tape');
+        else applyOppFx({ pmApp: -3, street: 4, exposure: 3 }, 'Tipped Foreign Press Syndicate');
+        showToast('Leak published!');
+        saveState(); render();
+      };
+    });
+    const btnLaunchAssn = document.getElementById('btnLaunchOppAssassination');
+    if (btnLaunchAssn) btnLaunchAssn.onclick = () => {
+      ensureOppositionState();
+      if (state.opp.blackBudget < 2.0) { showToast(`Need ${state.currency}2.0B Black Budget.`); return; }
+      state.opp.assassinationPlot = { stage: 1, stageName: 'Target Surveillance', turnsLeft: 2, target: `Ruling Leader (${state.countryName})` };
+      applyOppFx({ budget: -2.0, exposure: 14 }, 'Launched 3-Stage Assassination Plot (Stage 1: Surveillance)');
+      state.headlines.unshift(`COVERT ALERT: Unconfirmed whispers of a high-level plot inside ${state.countryName}.`);
+      showToast('3-Stage Plot IN FLIGHT! Advances each turn.');
+      saveState(); render();
+    };
+    const btnAbortPlot = document.getElementById('btnAbortOppPlot');
+    if (btnAbortPlot) btnAbortPlot.onclick = () => {
+      ensureOppositionState();
+      state.opp.assassinationPlot = null;
+      applyOppFx({ exposure: -6 }, 'Aborted Assassination Plot');
+      showToast('Plot aborted (-6% Heat)');
+      saveState(); render();
+    };
+    document.querySelectorAll('[data-opp-insurgent]').forEach(btn => {
+      btn.onclick = () => {
+        ensureOppositionState();
+        const act = btn.dataset.oppInsurgent;
+        const sel = document.getElementById('oppInsurgentSelect');
+        const fac = sel ? sel.value : 'Separatist Wing';
+        const ak = getArchKey(state.countryKey);
+        const heatMult = ak === 'democracy' ? 2 : 1;
+        if (act === 'sabotage') {
+          applyOppFx({ pmApp: -6, street: 8, mil: -8, exposure: 14 * heatMult }, `Coordinated Sabotage with ${fac}`);
+          state.headlines.unshift(`SABOTAGE: Power & rail disruptions linked to ${fac}!`);
+        } else if (act === 'safehouse') {
+          applyOppFx({ org: 6, exposure: 8 * heatMult, mil: -4 }, `Safe-House Exchange with ${fac}`);
+        } else if (act === 'offensive') {
+          applyOppFx({ pmApp: -8, street: 12, mil: -12, exposure: 18 * heatMult }, `Joint Anti-State Offensive with ${fac}`);
+          state.headlines.unshift(`UNREST: Major clashes reported involving ${fac}!`);
+        } else {
+          applyOppFx({ seats: 2, street: 4, exposure: 6 * heatMult }, `Tactical Ceasefire with ${fac}`);
+        }
+        showToast(ak === 'democracy' ? 'HIGH TREASON RISK in democracy!' : `Deal struck with ${fac}`);
         saveState(); render();
       };
     });
