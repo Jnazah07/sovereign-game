@@ -2571,9 +2571,22 @@
   const AUTOSAVE_INTERVAL_MS = 20 * 60 * 1000; // 20 minutes
   let autoSaveTimer = null;
 
+  function trimStateArrays(aggressive = false) {
+    if (!state) return;
+    const maxHl = aggressive ? 20 : 50;
+    const maxTray = aggressive ? 25 : 60;
+    const maxTl = aggressive ? 50 : 120;
+    const maxLog = aggressive ? 25 : 60;
+    if (Array.isArray(state.headlines) && state.headlines.length > maxHl) state.headlines.length = maxHl;
+    if (Array.isArray(state.inTray) && state.inTray.length > maxTray) state.inTray.length = maxTray;
+    if (Array.isArray(state.timeline) && state.timeline.length > maxTl) state.timeline.length = maxTl;
+    if (Array.isArray(state.directiveLog) && state.directiveLog.length > maxLog) state.directiveLog = state.directiveLog.slice(-maxLog);
+  }
+
   function saveState(kind = 'Auto') {
     if (!state) return false;
     try {
+      trimStateArrays(false);
       // Strictly keep a single rolling save slot: delete previous save before writing new one
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem(SAVE_META_KEY);
@@ -2590,7 +2603,13 @@
       refreshSetupSaveUI();
       return true;
     } catch (_) {
-      return false;
+      try {
+        trimStateArrays(true);
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        return true;
+      } catch (__) {
+        return false;
+      }
     }
   }
 
@@ -3016,7 +3035,11 @@
       else if (g.id === 'veterans') d = defBud >= 12 ? 2 : defBud <= 5 ? -3 : 0;
       g.sat = clamp(g.sat + d, 5, 100);
     });
-    const angryGroups = state.groups.filter(g => g.sat < 35);
+    const angryGroups = state.groups.filter(g =>
+      bloodEngine && bloodEngine.sovereign_protest_alert
+        ? bloodEngine.sovereign_protest_alert(Math.round(g.sat)) === 1
+        : g.sat < 35
+    );
     if (angryGroups.length > 0) {
       s.growth = Number(clamp(s.growth - angryGroups.length * 0.12, -4, 9).toFixed(1));
       s.approval = clamp(s.approval - Math.min(2, Math.floor(angryGroups.length / 2)), 5, 95);
@@ -3802,17 +3825,30 @@
           let fx = { approval: 1, treasury: -0.5 };
           let reply = `${chosenDept.minister} executed your directive (“${q.slice(0, 64)}”) under standard cabinet authority.`;
           if (/tax|cut|stimulus|invest|subsidy|relief|welfare/.test(ql)) {
-            fx = { approval: 2, treasury: -1.5, growth: 0.2 };
-            reply = `${chosenDept.minister} rolled out targeted fiscal relief; public sentiment rose (-${state.currency}1.5B).`;
+            if (isOppositionMode() || state.stats.treasury >= 1.5) {
+              fx = { approval: 2, treasury: -1.5, growth: 0.2 };
+              reply = `${chosenDept.minister} rolled out targeted fiscal relief; public sentiment rose (-${state.currency}1.5B).`;
+            } else {
+              fx = { approval: 0, tension: 2 };
+              reply = `${chosenDept.minister} warned the Treasury cannot afford new fiscal relief right now (${state.currency}${state.stats.treasury}B reserve).`;
+            }
           } else if (/strike|attack|mobilize|war|sanction|retaliate|bomb/.test(ql)) {
-            fx = { approval: 1, tension: 8, treasury: -1.8, defcon: state.stats.defcon > 2 ? -1 : 0 };
-            reply = `${chosenDept.minister} placed forces on heightened alert and executed deterrence orders.`;
+            if (isOppositionMode() || state.stats.treasury >= 1.8) {
+              fx = { approval: 1, tension: 8, treasury: -1.8, defcon: state.stats.defcon > 2 ? -1 : 0 };
+              reply = `${chosenDept.minister} placed forces on heightened alert and executed deterrence orders.`;
+            } else {
+              fx = { tension: 4, approval: -1 };
+              reply = `${chosenDept.minister} delayed full mobilization due to low Treasury reserves.`;
+            }
           } else if (/peace|talk|diploma|treaty|summit|ceasefire/.test(ql)) {
             fx = { tension: -6, approval: 2, leaderRel: 5 };
             reply = `${chosenDept.minister} opened urgent diplomatic backchannels, easing regional tensions.`;
           } else if (/crackdown|arrest|curfew|ban|lockdown|censorship/.test(ql)) {
             fx = { tension: 6, approval: -2, sleaze: 1 };
             reply = `${chosenDept.minister} enforced emergency security powers across key districts.`;
+          } else if (!isOppositionMode() && state.stats.treasury < 0.5) {
+            fx = { approval: 0 };
+            reply = `${chosenDept.minister} logged your directive pending Treasury funds.`;
           }
           if (isOppositionMode()) {
             ensureOppositionState();
@@ -4507,7 +4543,8 @@
           <button type="button" class="btn btn-cyan btn-sm" data-loan-act="give">Give Loan (-${state.currency}2.5B)</button>
           <button type="button" class="btn btn-sm" data-loan-act="reject">Reject Offers</button>
         </div>
-        ${state.loans.slice(0,5).map(l => `
+        ${(state.loans || []).filter(l => l.type === 'Taken').length >= 2 ? `<button type="button" class="btn btn-sm btn-block mt-2" id="btnRepayAllLoans">Repay All Taken Loans (-${state.currency}${state.loans.filter(l => l.type === 'Taken').reduce((a, l) => a + Number(l.amount || 15), 0)}B)</button>` : ''}
+        ${(state.loans || []).map(l => `
           <div class="row-between text-xs mt-2" style="padding-top:6px; border-top:1px solid var(--border); gap:6px;">
             <span>${esc(l.source)} <span class="${l.type==='Given'?'text-cyan':'text-gold'} tabular">(${l.type} ${state.currency}${l.amount}B)</span></span>
             ${l.type === 'Taken' ? `<button type="button" class="btn btn-sm" style="padding:2px 7px; font-size:10px;" data-loan-repay="${esc(l.id)}">Repay</button>` : `<span class="text-dim">${esc(l.rate || '')}</span>`}
@@ -4834,7 +4871,10 @@
       <div class="card card-gold">
         <div class="card-label"><span>Global Races (You vs Top Rival)</span><span class="gold-text">5 Tracks</span></div>
         ${(ensureStrategicState(), state.races).map(r => {
-          const leading = r.you >= r.rival;
+          const lead = bloodEngine && bloodEngine.sovereign_race_lead
+            ? bloodEngine.sovereign_race_lead(Math.round(r.you), Math.round(r.rival))
+            : (r.you - r.rival);
+          const leading = lead >= 0;
           return `
             <div class="card-inset mb-2">
               <div class="row-between">
@@ -4979,7 +5019,9 @@
     const avgLoy = Math.round(state.cabinet.reduce((a,c)=>a+c.loyalty,0) / Math.max(1, state.cabinet.length));
     const tr = state.traits;
     const w = state.whip;
-    const ncPct = Math.min(100, Math.round((w.hostile / Math.max(1, w.ncThreshold)) * 100));
+    const ncPct = bloodEngine && bloodEngine.sovereign_rebellion_risk
+      ? bloodEngine.sovereign_rebellion_risk(Math.round(w.hostile), Math.round(w.ncThreshold))
+      : Math.min(100, Math.round((w.hostile / Math.max(1, w.ncThreshold)) * 100));
     const ncDanger = w.hostile >= w.ncThreshold * 0.7;
     return `
       <div class="section-head">
@@ -6010,7 +6052,13 @@
       b.onclick = () => {
         const n = Number(b.dataset.slotLoad);
         const sl = loadFromSlot(n);
-        if (sl && sl.state) { state = sl.state; saveState(); dlg.close(); render(); showToast(`Loaded Slot ${n}!`); }
+        if (sl && sl.state) {
+          state = sl.state;
+          ensureStrategicState();
+          ensureOppositionState();
+          trimStateArrays(false);
+          saveState(); dlg.close(); render(); showToast(`Loaded Slot ${n}!`);
+        }
       };
     });
     document.getElementById('btnManualSaveGame').onclick = () => {
@@ -6043,7 +6091,7 @@
     document.getElementById('btnImportSnapshotDlg').onclick = () => { dlg.close(); openImportDialog(); };
   }
 
-  // Geographic coordinates (approx lon/lat) for all 43 playable nations on the real SVG World Map
+  // Geographic coordinates (approx lon/lat) for all 42 playable nations on the real SVG World Map
   const WORLD_COORDS = {
     UK: [-2, 54], US: [-98, 39], CA: [-106, 56], PA: [-80, 9], AR: [-64, -34], BR: [-51, -14],
     CL: [-71, -33], VE: [-67, 8], CO: [-74, 4],
@@ -6466,7 +6514,12 @@
       `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-red btn-sm" id="btnConfirmMil">Confirm Order</button>`,
       (dlg) => {
         document.getElementById('btnConfirmMil').onclick = () => {
+          if (isOppositionMode()) { showToast('Opposition cannot issue state military orders.'); return; }
           const cKey = document.getElementById('milCountry').value;
+          if (cKey === state.countryKey) { showToast('Cannot target your own country!'); return; }
+          const need = Math.abs(m.cost || 0);
+          if (state.stats.treasury < need) { showToast(`Need ${state.currency}${need}B in Treasury.`); return; }
+          if (!canUseTurnAction(`mil_${kind}`, m.title)) return;
           const cName = COUNTRIES[cKey]?.name || cKey;
           if (kind === 'strike') applyFx({ treasury: -2.4, defcon: -1, tension: 18, approval: 2, timer: { name: `Surgical Strike: ${cName}`, category: 'Military', turns: 2, total: 2, desc: `Precision air/missile sortie on ${cName}.` } }, `Surgical Strike on ${cName}`);
           else if (kind === 'blockade') applyFx({ treasury: -1.8, tension: 14, timer: { name: `Naval Blockade: ${cName}`, category: 'Military', turns: 4, total: 4, desc: `Sea-route interdiction against ${cName}.` } }, `Naval Blockade on ${cName}`);
@@ -6709,6 +6762,7 @@
     }
     if (label) {
       state.inTray.unshift({ id: 'op_' + Date.now() + Math.floor(Math.random()*99), tag: 'OUTCOME', cat: 'Cabinet', sender: 'Opposition HQ', title: label, meta: `Turn ${state.turn} · Street ${o.streetPower}% · Heat ${o.exposure}%`, age: 'now', ageWeeks: 0 });
+      if (state.inTray.length > 60) state.inTray.length = 60;
     }
     if (o.exposure >= 100 && !o.exiled) {
       o.exiled = true;
@@ -7051,6 +7105,9 @@
             showToast(`Break alliance with ${tc.name} before declaring war!`); return;
           }
           if (!canUseTurnAction('declare_war', 'Declare War')) return;
+          const targetAllies = COUNTRIES[tk]?.allies || [];
+          const majorBloc = targetAllies.find(a => /^(NATO|EU|BRICS|AU)$/i.test(a));
+          const extraTension = majorBloc ? 8 : 0;
           const scope = document.getElementById('warScope').value;
           const loc = document.getElementById('warLoc').value.trim() || (scope === 'country' ? tc.name : scope === 'city' ? `${tc.capital || tc.name} Corridor` : `Northern ${tc.name}`);
           const id = 'war_' + Date.now();
@@ -7060,9 +7117,9 @@
             costPerTurn: scope === 'country' ? 2.4 : scope === 'region' ? 1.4 : 0.9,
             casualties: 0
           });
-          applyFx({ tension: 16, defcon: -1, approval: 1, treasury: -1.5 }, `WAR DECLARED: Offensive against ${loc} (${tc.name})`);
-          logTimeline('War', `Declared war on ${tc.name} (${scope}: ${loc}).`);
-          state.headlines.unshift(`BREAKING WAR: ${state.countryName} launches military offensive targeting ${loc}, ${tc.name}!`);
+          applyFx({ tension: 16 + extraTension, defcon: -1, approval: 1, treasury: -1.5 }, `WAR DECLARED: Offensive against ${loc} (${tc.name})${majorBloc ? ` · ${majorBloc} backlash!` : ''}`);
+          logTimeline('War', `Declared war on ${tc.name} (${scope}: ${loc})${majorBloc ? ` — triggered ${majorBloc} mutual defense warning.` : '.'}`);
+          state.headlines.unshift(`BREAKING WAR: ${state.countryName} launches military offensive targeting ${loc}, ${tc.name}${majorBloc ? ` as ${majorBloc} mobilizes sanctions!` : '!'}`);
           dlg.close(); saveState(); render(); showToast(`War launched against ${tc.name}!`);
         };
       }
@@ -7202,6 +7259,8 @@
             const m = measures.find(x => x.id === btn.dataset.emAct);
             const scope = document.getElementById('emScope').value;
             const loc = document.getElementById('emLoc').value.trim() || state.countryName;
+            if (isOppositionMode()) { showToast('Opposition cannot impose emergency orders.'); return; }
+            if (!canUseTurnAction(`em_add_${m.id}`, m.label)) return;
             state.restrictions.unshift({ id: 'rst_' + Date.now(), type: m.id, label: m.label, scope, location: loc, turn: state.turn });
             const rg = (state.groups || []).find(g => g.id === 'rights');
             if (rg) rg.sat = clamp(rg.sat - 8, 5, 100);
@@ -7212,6 +7271,8 @@
         });
         dlg.querySelectorAll('[data-em-restore]').forEach(btn => {
           btn.onclick = () => {
+            if (isOppositionMode()) { showToast('Opposition cannot lift state emergency orders.'); return; }
+            if (!canUseTurnAction('em_restore', 'Restore Service')) return;
             const id = btn.dataset.emRestore;
             const r = state.restrictions.find(x => x.id === id);
             state.restrictions = state.restrictions.filter(x => x.id !== id);
@@ -7316,17 +7377,22 @@
           };
         });
         document.getElementById('btnDlawParl').onclick = () => {
+          if (isOppositionMode()) { showToast('Opposition cannot table government decrees.'); return; }
+          if (!canUseTurnAction('dlaw_parl', 'Draft Directive Law')) return;
           const name = document.getElementById('dlawTitle').value.trim() || sel.name;
           const desc = document.getElementById('dlawDesc').value.trim() || sel.desc;
-          const cost = Number(document.getElementById('dlawCost').value) || 0;
+          const cost = clamp(Number(document.getElementById('dlawCost').value) || 0, -15, 2);
           state.bills.unshift({ id: 'dl_' + Date.now(), name, desc, cost, fx: { ...sel.fx }, status: 'Pending', directive: true });
           state.headlines.unshift(`LEGISLATION: ${state.leaderName || 'Executive'} tabled “${name}” in Parliament.`);
           saveState(); dlg.close(); render(); showToast(`Tabled “${name}” in Parliament`);
         };
         document.getElementById('btnDlawExec').onclick = () => {
+          if (isOppositionMode()) { showToast('Opposition cannot enact executive decrees.'); return; }
+          const cost = clamp(Number(document.getElementById('dlawCost').value) || 0, -15, 2);
+          if (cost < 0 && state.stats.treasury < Math.abs(cost)) { showToast(`Need ${state.currency}${Math.abs(cost)}B in Treasury.`); return; }
+          if (!canUseTurnAction('dlaw_exec', 'Executive Decree')) return;
           const name = document.getElementById('dlawTitle').value.trim() || sel.name;
           const desc = document.getElementById('dlawDesc').value.trim() || sel.desc;
-          const cost = Number(document.getElementById('dlawCost').value) || 0;
           state.bills.unshift({ id: 'dl_' + Date.now(), name, desc, cost, fx: { ...sel.fx }, status: 'Passed', directive: true });
           applyFx({ ...sel.fx, treasury: cost, tension: (sel.fx.tension || 0) + 3, sleaze: (sel.fx.sleaze || 0) + 1 }, `Executive Directive Enacted: ${name}`);
           state.headlines.unshift(`EXECUTIVE DECREE: ${state.leaderName || 'Leader'} enacted “${name}” by direct order.`);
@@ -7382,7 +7448,9 @@
       (dlg) => {
         dlg.querySelectorAll('[data-org-act]').forEach(btn => {
           btn.onclick = () => {
+            if (isOppositionMode()) { showToast('Only the ruling government acts inside international organizations.'); return; }
             const act = btn.dataset.orgAct;
+            if (!canUseTurnAction(`org_${orgId}_${act}`, `${orgId} ${act}`)) return;
             if (act === 'join') {
               if (!(state.alliances || []).includes(orgId)) state.alliances.push(orgId);
               applyFx({ leaderRel: 8, growth: 0.2, approval: 1 }, `Joined ${orgId}`);
@@ -7480,6 +7548,7 @@
           btn.onclick = () => {
             const act = btn.dataset.ncAct;
             if (act === 'concede') {
+              if (!isOppositionMode() && state.stats.treasury < 1.8) { showToast(`Need ${state.currency}1.8B in Treasury for concessions.`); return; }
               state.whip.hostile = Math.max(0, state.whip.hostile - 4);
               state.whip.wavering = Math.max(0, state.whip.wavering - 5);
               unlockEnding('nc_deal');
@@ -7573,6 +7642,7 @@
               logTimeline('Security', `Purged coup conspirators linked to ${plotterName}.`);
               showToast('Conspirators arrested & plot crushed');
             } else if (act === 'guard') {
+              if (!isOppositionMode() && state.stats.treasury < 1.2) { showToast(`Need ${state.currency}1.2B in Treasury to deploy loyal guard.`); return; }
               if (low) low.loyalty = 62, low.status = 'Watch';
               unlockEnding('cp_guard');
               applyFx({ treasury: -1.2, approval: 2, tension: -3 }, `Capital Secured: Guard deployed against ${plotterName}`);
@@ -7786,9 +7856,12 @@
     const projSeats = clamp(Math.round(total * ((state.stats.poll + (el.campaignBoost || 0)) / 100) * 1.15), Math.round(total * 0.2), Math.round(total * 0.85));
     const renderNightResult = (dlg) => {
       const maj = Math.ceil(total / 2);
-      const isWin = projSeats >= maj;
-      const isCoalition = !isWin && projSeats >= Math.round(total * 0.38);
-      const isDefeat = !isWin && !isCoalition;
+      const elCode = bloodEngine && bloodEngine.sovereign_election_result
+        ? bloodEngine.sovereign_election_result(projSeats, total)
+        : (projSeats * 2 >= total ? 2 : projSeats * 100 >= total * 38 ? 1 : 0);
+      const isWin = elCode === 2;
+      const isCoalition = elCode === 1;
+      const isDefeat = elCode === 0;
       const outcome = projSeats >= Math.round(total * 0.62) ? 'LANDSLIDE VICTORY' : isWin ? 'MAJORITY VICTORY' : isCoalition ? 'COALITION NEEDED' : 'DEFEAT / HANDOVER';
       const badgeCls = isWin ? 'badge-emerald' : isCoalition ? 'badge-gold' : 'badge-red';
       el.lastResult = `${outcome} (${projSeats}/${total} seats)`;
@@ -7877,16 +7950,22 @@
           btn.onclick = () => {
             const act = btn.dataset.elAct;
             if (act === 'rally') {
-              el.campaignBoost = (el.campaignBoost || 0) + 3;
+              if (!isOppositionMode() && state.stats.treasury < 0.5) { showToast(`Need ${state.currency}0.5B in Treasury.`); return; }
+              if (!canUseTurnAction('el_rally', 'Campaign Rally')) return;
+              el.campaignBoost = Math.min(15, (el.campaignBoost || 0) + 3);
               applyFx({ treasury: -0.5, approval: 2 }, 'Campaign Rally: Crowd energized');
               dlg.close(); saveState(); render(); showToast('+3% Election Momentum!');
             } else if (act === 'debate') {
+              if (!canUseTurnAction('el_debate', 'TV Debate')) return;
               const won = (state.traits.charisma + state.traits.intellect) + Math.floor(Math.random() * 4) >= 12;
-              if (won) { el.campaignBoost = (el.campaignBoost || 0) + 5; applyFx({ poll: 3, approval: 2 }, 'TV Debate WON!'); showToast('Debate WON! (+5% momentum)'); }
+              if (won) { el.campaignBoost = Math.min(15, (el.campaignBoost || 0) + 5); applyFx({ poll: 3, approval: 2 }, 'TV Debate WON!'); showToast('Debate WON! (+5% momentum)'); }
               else { el.campaignBoost = Math.max(-5, (el.campaignBoost || 0) - 2); applyFx({ poll: -2 }, 'TV Debate stumbled'); showToast('Debate stumbled (-2% momentum)'); }
               dlg.close(); saveState(); render();
             } else if (act === 'grants') {
-              el.campaignBoost = (el.campaignBoost || 0) + 4;
+              if (isOppositionMode()) { showToast('Opposition cannot issue state swing-seat grants.'); return; }
+              if (state.stats.treasury < 1.4) { showToast(`Need ${state.currency}1.4B in Treasury.`); return; }
+              if (!canUseTurnAction('el_grants', 'Swing-Seat Blitz')) return;
+              el.campaignBoost = Math.min(15, (el.campaignBoost || 0) + 4);
               applyFx({ treasury: -1.4, growth: 0.2 }, 'Swing-Seat Blitz funded');
               dlg.close(); saveState(); render(); showToast('+4% Election Momentum!');
             } else {
@@ -8067,7 +8146,9 @@
       `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn ${isRemove?'btn-emerald':'btn-red'} btn-sm" id="btnDoSanction">${isRemove?'Remove Sanctions':'Impose Sanctions'}</button>`,
       (dlg) => {
         document.getElementById('btnDoSanction').onclick = () => {
+          if (isOppositionMode()) { showToast('Only the ruling government can impose/lift state sanctions.'); return; }
           if (isRemove) {
+            if (!canUseTurnAction('sanc_remove', 'Lift Sanctions')) return;
             const idx = Number(document.getElementById('sancRemIdx').value) || 0;
             const removed = state.sanctions.splice(idx, 1)[0];
             if (!removed) return;
@@ -8078,6 +8159,10 @@
             const ck = document.getElementById('sancCountry').value;
             const cName = COUNTRIES[ck]?.name || ck;
             const sector = document.getElementById('sancSector').value;
+            if ((state.sanctions || []).some(x => x.key === ck && x.sector === sector)) {
+              showToast(`Already sanctioning ${cName} (${sector}).`); return;
+            }
+            if (!canUseTurnAction('sanc_impose', 'Impose Sanctions')) return;
             state.sanctions.unshift({ id: 'sc_' + Date.now(), key: ck, country: cName, sector });
             applyFx({ tension: 10, inflation: 0.2, approval: 1, leaderRel: -3 }, `Sanctions Imposed: ${cName} (${sector})`);
             state.headlines.unshift(`SANCTIONS: ${state.countryName} imposes ${sector} on ${cName}.`);
@@ -8678,6 +8763,20 @@
         showToast(`Repaid ${state.currency}${amt}B loan!`);
       };
     });
+    const btnRepayAll = document.getElementById('btnRepayAllLoans');
+    if (btnRepayAll) btnRepayAll.onclick = () => {
+      const taken = (state.loans || []).filter(l => l.type === 'Taken');
+      if (!taken.length) return;
+      const totalAmt = taken.reduce((a, l) => a + Number(l.amount || 15), 0);
+      if (state.stats.treasury < totalAmt) {
+        showToast(`Need ${state.currency}${totalAmt}B in Treasury to repay all loans.`);
+        return;
+      }
+      state.loans = (state.loans || []).filter(l => l.type !== 'Taken');
+      applyFx({ treasury: -totalAmt, debt: -(taken.length * 4), debtRating: Math.min(10, taken.length * 2) }, `Repaid All Sovereign Loans (-${state.currency}${totalAmt}B)`);
+      logTimeline('Economy', `Cleared ${taken.length} sovereign loans (${state.currency}${totalAmt}B).`);
+      saveState(); render(); showToast(`All ${taken.length} loans repaid!`);
+    };
 
     // Create / Manage Ministry
     const btnCreate = document.getElementById('btnCreateMinistry');
@@ -8912,6 +9011,10 @@
           showToast('No-Confidence locked under this regime archetype.'); return;
         }
         if (k === 'vonc' && isOpp) { openNoConfidenceModal(); return; }
+        if (isOpp && state.opp?.exiled && (k === 'strike' || k === 'coalition')) {
+          showToast('Exiled — return home first for domestic action.'); return;
+        }
+        if (!canUseTurnAction(`pol_play_${k}`, 'Political play')) return;
         if (isOpp) {
           ensureOppositionState();
           if (k === 'coalition') applyOppFx({ seats: 3, org: 4, pmApp: -1 }, 'Political Play: Coalition outreach (+3 seats)');
@@ -8977,6 +9080,7 @@
         if (!r) return;
         if (r.you >= 100) { showToast(`${r.name} already completed (100%)!`); return; }
         if (state.stats.treasury < r.cost) { showToast(`Need ${state.currency}${r.cost}B in Treasury.`); return; }
+        if (!canUseTurnAction(`race_boost_${r.id}`, `${r.name} boost`)) return;
         r.you = Math.min(100, r.you + 10);
         applyFx({ treasury: -r.cost, ...r.fx }, `Boosted ${r.name}`);
         state.headlines.unshift(`GLOBAL RACE: ${state.countryName} surges to ${r.you}% in the ${r.name}.`);
@@ -8999,6 +9103,7 @@
         ensureStrategicState();
         const mp = state.whip.ambitious.find(x => x.id === b.dataset.cooptMp);
         if (!mp || mp.coopted) return;
+        if (state.stats.treasury < 0.4) { showToast(`Need ${state.currency}0.4B in Treasury to co-opt MP.`); return; }
         mp.coopted = true;
         state.whip.hostile = Math.max(0, state.whip.hostile - 2);
         state.whip.wavering = Math.max(0, state.whip.wavering - 3);
@@ -9228,10 +9333,12 @@
     document.querySelectorAll('[data-net-upgrade]').forEach(btn => {
       btn.onclick = () => {
         ensureOppositionState();
-        const n = state.opp.network[Number(btn.dataset.netUpgrade)];
+        const idx = Number(btn.dataset.netUpgrade);
+        const n = state.opp.network[idx];
         if (!n) return;
         if (n.level >= 100) { showToast(`${n.name} is already maxed (100%)!`); return; }
         if (state.opp.blackBudget < n.cost) { showToast(`Need ${state.currency}${n.cost}B Black Budget.`); return; }
+        if (!canUseTurnAction(`net_up_${idx}`, n.name)) return;
         n.level = clamp(n.level + 12, 0, 100);
         const fx = { budget: -n.cost, org: 3 };
         if (n.id === 'net_comms') fx.exposure = -6;
@@ -9310,6 +9417,7 @@
     const btnLaunchAssn = document.getElementById('btnLaunchOppAssassination');
     if (btnLaunchAssn) btnLaunchAssn.onclick = () => {
       ensureOppositionState();
+      if (state.opp.assassinationPlot) { showToast('A plot is already in flight!'); return; }
       if (state.opp.blackBudget < 2.0) { showToast(`Need ${state.currency}2.0B Black Budget.`); return; }
       state.opp.assassinationPlot = { stage: 1, stageName: 'Target Surveillance', turnsLeft: 2, target: `Ruling Leader (${state.countryName})` };
       applyOppFx({ budget: -2.0, exposure: 14 }, 'Launched 3-Stage Assassination Plot (Stage 1: Surveillance)');
@@ -9320,6 +9428,8 @@
     const btnAbortPlot = document.getElementById('btnAbortOppPlot');
     if (btnAbortPlot) btnAbortPlot.onclick = () => {
       ensureOppositionState();
+      if (!state.opp.assassinationPlot) { showToast('No active plot to abort.'); return; }
+      if (!canUseTurnAction('opp_abort_plot', 'Abort Plot')) return;
       state.opp.assassinationPlot = null;
       applyOppFx({ exposure: -6 }, 'Aborted Assassination Plot');
       showToast('Plot aborted (-6% Heat)');
@@ -9402,8 +9512,10 @@
     });
     document.querySelectorAll('[data-sec-own]').forEach(btn => {
       btn.onclick = () => {
-        const sec = (state.sectors || [])[Number(btn.dataset.secOwn)];
+        const idx = Number(btn.dataset.secOwn);
+        const sec = (state.sectors || [])[idx];
         if (!sec) return;
+        if (!canUseTurnAction(`sec_own_${idx}`, `${sec.name} ownership`)) return;
         const order = ['State', 'Mixed', 'Private'];
         sec.owner = order[(order.indexOf(sec.owner) + 1) % order.length];
         logTimeline('Economy', `Set ${sec.name} ownership to ${sec.owner}.`);
@@ -9413,8 +9525,10 @@
     document.querySelectorAll('[data-sec-tax]').forEach(btn => {
       btn.onclick = () => {
         const [iStr, dStr] = btn.dataset.secTax.split(':');
-        const sec = (state.sectors || [])[Number(iStr)];
+        const idx = Number(iStr);
+        const sec = (state.sectors || [])[idx];
         if (!sec) return;
+        if (!canUseTurnAction(`sec_tax_${idx}`, `${sec.name} tax`)) return;
         sec.tax = clamp(sec.tax + Number(dStr), 0, 50);
         saveState(); render(); showToast(`${sec.name} tax: ${sec.tax}%`);
       };
@@ -9479,7 +9593,9 @@
     const btnAmn = document.getElementById('btnOppAmnesty');
     if (btnAmn) btnAmn.onclick = () => {
       ensureOppositionState();
+      if (!state.opp.exiled) { showToast('Already inside the country.'); return; }
       if (state.opp.blackBudget < 1.5) { showToast(`Need ${state.currency}1.5B Black Budget.`); return; }
+      if (!canUseTurnAction('opp_amnesty', 'Amnesty Deal')) return;
       state.opp.exiled = false;
       applyOppFx({ budget: -1.5, exposure: -35, street: 6 }, 'Amnesty Deal Negotiated — Returned from Exile');
       logTimeline('Opposition', 'Returned from exile via diplomatic amnesty.');
@@ -9488,6 +9604,8 @@
     const btnRet = document.getElementById('btnOppReturn');
     if (btnRet) btnRet.onclick = () => {
       ensureOppositionState();
+      if (!state.opp.exiled) { showToast('Already inside the country.'); return; }
+      if (!canUseTurnAction('opp_return', 'Return Home')) return;
       state.opp.exiled = false;
       const win = (state.opp.streetPower || 0) >= 65;
       if (win) {
@@ -9796,9 +9914,12 @@
         const act = b.dataset.coAct;
         if (act === 'activate') {
           if (op.status === 'Active' || op.status === 'Completed') { showToast(`${op.name} is already ${op.status}.`); return; }
+          if (!canUseTurnAction(`co_act_${op.id}`, 'Activate Asset')) return;
           op.status = 'Active'; op.risk += 6; applyFx({ tension: 8, approval: 1 }, `Deep-Cover Asset Activated: ${op.name}`); showToast('Asset activated!');
         } else if (act === 'fund') {
+          if (op.status === 'Completed' || op.progress >= 100) { showToast(`${op.name} is already completed.`); return; }
           if (state.stats.treasury < 0.5) { showToast(`Need ${state.currency}0.5B in Treasury.`); return; }
+          if (!canUseTurnAction(`co_fund_${op.id}`, 'Fund Covert Op')) return;
           op.progress = Math.min(100, op.progress + 20); state.stats.treasury = Number((state.stats.treasury - 0.5).toFixed(1)); showToast(`Funded ${op.name}`);
         } else { state.covertOps = state.covertOps.filter(x => x.id !== op.id); showToast('Op stood down'); }
         saveState(); render();
