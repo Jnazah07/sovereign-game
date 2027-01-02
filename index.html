@@ -2893,6 +2893,11 @@
       return;
     }
 
+    // Save 1-turn Undo snapshot before advancing
+    try { undoSnapshotRaw = JSON.stringify(state); } catch (_) {}
+    const prevTreasury = Number(state.stats.treasury || 0);
+    const prevApp = Number(state.stats.approval || 0);
+
     advanceDate();
 
     // Age existing THIS WEEK items
@@ -2902,7 +2907,10 @@
       item.age = `${item.ageWeeks}w`;
     });
 
-    // Tick active timers (PM mode only for state operations)
+    ensureStrategicState();
+    const s = state.stats;
+
+    // Tick active timers & weapons (PM mode only for state operations)
     if (!isOppositionMode()) {
       const completed = [];
       state.timers.forEach(t => {
@@ -2914,69 +2922,181 @@
         state.timers = state.timers.filter(t => t.turnsLeft > 0);
         completed.forEach(c => {
           applyFx({ approval: 2, growth: 0.1 }, `Completed: ${c.name}`);
+          logTimeline('Operation', `Completed ${c.name}.`);
           state.headlines.unshift(`OPERATION COMPLETE: ${c.name} has reached 100% execution.`);
         });
       }
 
-      // Advance in-dev weapons slightly
       state.weapons.forEach(w => {
         if (w.status === 'In Dev' && w.progress < 100) {
           w.progress = Math.min(100, w.progress + (w.mode === 'Allied' ? 12 : 9));
           if (w.progress >= 100) {
             w.status = 'Operational';
+            logTimeline('R&D', `Weapon deployed: ${w.name} (${w.mode}).`);
             state.inTray.unshift({ id: 'w_' + Date.now(), tag: 'OUTCOME', cat: 'Cabinet', title: `Weapon Deployed: ${w.name}`, meta: `${w.mode} R&D completed`, age: 'new', ageWeeks: 0 });
+          }
+        }
+      });
+
+      // Tick active Covert Ops toward resolution
+      (state.covertOps || []).forEach(op => {
+        if (op.status === 'Active' && (op.progress || 0) < 100) {
+          op.progress = Math.min(100, (op.progress || 0) + 18);
+          if (op.progress >= 100) {
+            op.status = 'Completed';
+            const ok = Math.random() < 0.78;
+            if (ok) {
+              applyFx({ approval: 1, tension: 3 }, `Covert Op Succeeded: ${op.name}`);
+              logTimeline('Intel', `Covert op succeeded: ${op.name} (${op.target || op.targetCountry || 'Target'}).`);
+            } else {
+              applyFx({ sleaze: 2, tension: 8, approval: -2 }, `Covert Op Blown: ${op.name}`);
+              logTimeline('Intel', `Covert op compromised: ${op.name}!`);
+            }
           }
         }
       });
     }
 
-    // Tick the 5 Global Races
-    ensureStrategicState();
+    // Tick the 5 Global Races (+ Technocratic boost + Win milestone rewards!)
+    const ideoRaceBonus = state.ideology === 'Technocratic' ? 2 : 0;
+    const sciBudget = Number(state.budget?.alloc?.['Science & R&D Grants'] || 3);
     state.races.forEach(r => {
-      if (r.you < 100) r.you = Math.min(100, r.you + Math.floor(Math.random() * 2 + 1));
+      if (r.you < 100) r.you = Math.min(100, r.you + Math.floor(Math.random() * 2 + 1) + ideoRaceBonus + (sciBudget >= 6 ? 1 : 0));
       if (r.rival < 100) r.rival = Math.min(100, r.rival + Math.floor(Math.random() * 3 + 1));
+      if (r.you >= 100 && !r.won) {
+        r.won = true;
+        applyFx({ approval: 5, poll: 4, treasury: 5.0, growth: 0.4 }, `GLOBAL RACE WON: ${r.name}!`);
+        logTimeline('Race', `Won ${r.name} ahead of ${r.rivalName}!`);
+        state.headlines.unshift(`GLOBAL TRIUMPH: ${state.countryName} wins the ${r.name}!`);
+      }
     });
 
-    // Drift 8 Protest & Interest Groups dynamically with live stats
+    // Drift 8 Protest & Interest Groups dynamically with live stats & budget cuts
+    const healthBud = Number(state.budget?.alloc?.['Health'] || state.budget?.alloc?.['Healthcare'] || 12);
+    const defBud = Number(state.budget?.alloc?.['Defense'] || state.budget?.alloc?.['Defence'] || 10);
+    const energyBud = Number(state.budget?.alloc?.['Energy & Power Grid'] || 8);
+    const agriBud = Number(state.budget?.alloc?.['Agriculture & Food'] || 5);
+    const eduBud = Number(state.budget?.alloc?.['Education & Schools'] || 10);
+    const envBud = Number(state.budget?.alloc?.['Environment & Climate'] || 4);
+
     state.groups.forEach(g => {
       let d = 0;
-      if (g.id === 'economy') d = state.stats.growth >= 2 ? 1 : state.stats.inflation > 5 ? -2 : 0;
-      else if (g.id === 'unions') d = state.stats.inflation > 4.5 ? -2 : state.stats.unemp < 5 ? 1 : 0;
-      else if (g.id === 'environment') d = Math.random() < 0.35 ? -1 : 0;
-      else if (g.id === 'rights') d = state.stats.sleaze >= 8 || state.stats.tension > 70 ? -2 : 0;
-      else if (g.id === 'energy') d = state.stats.inflation > 5 ? -1 : 1;
-      else if (g.id === 'farmers') d = state.stats.inflation > 4 ? -1 : 0;
-      else if (g.id === 'students') d = state.stats.approval >= 52 ? 1 : -1;
-      else if (g.id === 'veterans') d = state.stats.defcon <= 3 ? 1 : 0;
+      if (g.id === 'economy') d = s.growth >= 2 ? 1 : s.inflation > 5 ? -2 : 0;
+      else if (g.id === 'unions') d = (s.inflation > 4.5 ? -2 : s.unemp < 5 ? 1 : 0) + (healthBud < 8 ? -2 : 0);
+      else if (g.id === 'environment') d = envBud >= 6 ? 2 : envBud <= 1 ? -2 : -1;
+      else if (g.id === 'rights') d = (s.sleaze >= 8 || s.tension > 70 ? -2 : 0) - ((state.restrictions || []).length > 0 ? 2 : 0);
+      else if (g.id === 'energy') d = energyBud >= 9 ? 2 : energyBud <= 3 ? -3 : 0;
+      else if (g.id === 'farmers') d = agriBud >= 6 ? 2 : agriBud <= 2 ? -3 : (s.inflation > 4 ? -1 : 0);
+      else if (g.id === 'students') d = (eduBud >= 11 ? 2 : eduBud <= 5 ? -2 : 0) + (s.approval >= 52 ? 1 : -1);
+      else if (g.id === 'veterans') d = defBud >= 12 ? 2 : defBud <= 5 ? -3 : 0;
       g.sat = clamp(g.sat + d, 5, 100);
     });
-    const angryGroup = state.groups.find(g => g.sat < 35);
-    if (angryGroup && Math.random() < 0.45) {
-      state.inTray.unshift({
-        id: 'pg_' + Date.now(),
-        tag: 'URGENT',
-        cat: 'Media',
-        title: `Street Protest: ${angryGroup.name} (${angryGroup.sat}%)`,
-        meta: `Demand: ${angryGroup.demand} · Respond in Briefings`,
-        age: 'new',
-        ageWeeks: 0
-      });
+    const angryGroups = state.groups.filter(g => g.sat < 35);
+    if (angryGroups.length > 0) {
+      s.growth = Number(clamp(s.growth - angryGroups.length * 0.12, -4, 9).toFixed(1));
+      s.approval = clamp(s.approval - Math.min(2, Math.floor(angryGroups.length / 2)), 5, 95);
+      if (Math.random() < 0.45) {
+        const ag = angryGroups[0];
+        state.inTray.unshift({ id: 'pg_' + Date.now(), tag: 'URGENT', cat: 'Media', title: `Street Protest: ${ag.name} (${ag.sat}%)`, meta: `Demand: ${ag.demand} · GDP drag active`, age: 'new', ageWeeks: 0 });
+      }
     }
 
-    // Subtle economic drift & carryover budget check
-    const s = state.stats;
+    // ===== FULL LIVE SIMULATION: BUDGETS, TAXES, SECTORS, TERRITORIES, LOANS, WARS =====
     state.budget.held = true;
-    const growthDrift = (Math.random() - 0.48) * 0.4;
+    const taxRate = Number(state.budget?.taxRate ?? 34);
+    const allocTotal = Object.values(state.budget?.alloc || {}).reduce((a, b) => a + Number(b || 0), 0);
+    const budgetBalance = Number(((taxRate - 30) * 0.12 + (100 - allocTotal) * 0.08).toFixed(2));
+    const exciseRev = Number((Object.values(state.consumableTaxes || {}).reduce((a, b) => a + Number(b || 0), 0) * 0.012).toFixed(2));
+
+    // 10 National Economy Sectors revenue & energy balance
+    let sectorRev = 0, energyNet = 0;
+    (state.sectors || []).forEach(sec => {
+      const ownMult = (sec.owner === 'State' && state.ideology === 'Socialist') ? 1.25 : (sec.owner === 'Private' && state.ideology === 'Market Capitalist') ? 1.25 : 1.0;
+      const rev = (sec.level * 0.018) * (sec.tax / 20) * ownMult;
+      sec.revenue = Number(rev.toFixed(2));
+      sectorRev += rev;
+      energyNet += (sec.energy || 0) * (sec.level / 50);
+    });
+
+    // Controlled / Annexed Territories tick
+    let terRev = 0;
+    (state.controlledTerritories || []).forEach(t => {
+      const taxFactor = t.taxRate / 18;
+      const unrestDrag = Math.max(0.3, 1 - (t.unrest / 160));
+      t.revenuePerTurn = Number((t.population * 0.11 * taxFactor * ((t.production + t.agriculture + t.energy) / 150) * unrestDrag).toFixed(1));
+      terRev += t.revenuePerTurn;
+      const uDrift = (t.taxRate > 28 ? 4 : t.taxRate < 12 ? -3 : 0) + (t.infra < 40 ? 2 : -1) + (t.controlType === 'Puppet' ? -1 : 1);
+      t.unrest = clamp(t.unrest + uDrift, 0, 100);
+      if (t.unrest >= 80 && Math.random() < 0.45) {
+        state.inTray.unshift({ id: 'tr_' + Date.now(), tag: 'URGENT', cat: 'Urgent', title: `Territory Unrest: ${t.name} (${t.unrest}%)`, meta: `Lower tax or pacify in World → Controlled Territories`, age: 'new', ageWeeks: 0 });
+      }
+    });
+
+    // Loans recurring interest
+    let loanNet = 0;
+    (state.loans || []).forEach(l => {
+      const amt = Number(l.amount || 0);
+      if (l.type === 'Given') loanNet += amt * 0.015;
+      else loanNet -= amt * 0.02;
+    });
+
+    // Sanctions, Trade Deals & Restrictions
+    const tradeBoost = (state.tradeDeals || []).length * 0.28;
+    const sancDrag = (state.sanctions || []).length * 0.15;
+    const restCount = (state.restrictions || []).length;
+
+    // Active Wars tick
+    let warCost = 0;
+    const wonWars = [];
+    (state.wars || []).forEach(w => {
+      w.turnsActive = (w.turnsActive || 0) + 1;
+      warCost += Number(w.costPerTurn || 1.2);
+      const gain = 14 + (defBud >= 12 ? 5 : 0) + (state.ideology === 'Nationalist' ? 4 : 0) + Math.floor(Math.random() * 6);
+      w.progress = Math.min(100, (w.progress || 0) + gain);
+      w.casualties = (w.casualties || 0) + Math.round(120 + Math.random() * 240);
+      if (w.progress >= 100 && !w.readyAlerted) {
+        w.readyAlerted = true;
+        wonWars.push(w);
+      }
+    });
+    wonWars.forEach(w => {
+      state.inTray.unshift({ id: 'ww_' + w.id, tag: 'URGENT', cat: 'Urgent', title: `WAR VICTORY READY: ${w.targetName} (100%)`, meta: `Open World → Wars to Annex, Puppet, or Change Ideology!`, age: 'new', ageWeeks: 0 });
+      logTimeline('War', `Reached 100% War Score against ${w.targetName} — peace terms ready!`);
+    });
+
+    const netCash = budgetBalance + exciseRev + sectorRev * 0.35 + terRev + loanNet + tradeBoost - warCost - (s.defcon <= 2 ? 1.2 : 0.3);
+    s.treasury = Number((s.treasury + netCash).toFixed(1));
+    s.debtPct = Number(clamp((s.debtPct || 58) + (allocTotal > 105 ? 0.6 : allocTotal < 95 ? -0.4 : 0) + (netCash < -2 ? 0.5 : -0.1), 15, 220).toFixed(1));
+
+    const ideoGrowth = state.ideology === 'Market Capitalist' ? 0.25 : state.ideology === 'Technocratic' ? 0.2 : 0;
+    const growthDrift = (Math.random() - 0.48) * 0.3 + (energyNet < 0 ? -0.25 : 0.08) + (restCount * -0.15) - sancDrag + (taxRate > 45 ? -0.2 : taxRate < 25 ? 0.15 : 0) + ideoGrowth;
     s.growth = Number(clamp(s.growth + growthDrift, -4, 9).toFixed(1));
-    s.inflation = Number(clamp(s.inflation + (Math.random() - 0.5) * 0.25, 0.5, 18).toFixed(1));
-    s.treasury = Number((s.treasury + (s.taxRate ? 0.6 : 0.4) - (s.defcon <= 2 ? 1.2 : 0.3)).toFixed(1));
-    s.poll = clamp(Math.round((s.poll * 0.7) + (s.approval * 0.3) + (Math.random()*2 - 1)), 10, 90);
+    s.inflation = Number(clamp(s.inflation + (Math.random() - 0.5) * 0.2 + (allocTotal > 110 ? 0.35 : 0) + (energyNet < 0 ? 0.25 : 0) + (exciseRev > 2.5 ? 0.15 : 0), 0.5, 18).toFixed(1));
+    s.poll = clamp(Math.round((s.poll * 0.7) + (s.approval * 0.3) + (Math.random() * 2 - 1)), 10, 90);
     state.pollHistory.push(s.poll);
     if (state.pollHistory.length > 10) state.pollHistory.shift();
 
     // Update loyal MPs slightly with poll
     const seatShift = Math.round((s.approval - 50) * 0.25);
     s.loyalMPs = clamp(s.loyalMPs + (seatShift > 0 ? 1 : seatShift < -2 ? -1 : 0), Math.round(s.totalSeats * 0.2), s.totalSeats);
+
+    // Minister loyalty drift from underfunding & tension
+    (state.cabinet || []).forEach(c => {
+      if (defBud <= 4 && /defen|general|army/i.test(c.role)) c.loyalty = clamp(c.loyalty - 3, 5, 100);
+      if (healthBud <= 7 && /health/i.test(c.role)) c.loyalty = clamp(c.loyalty - 3, 5, 100);
+      if (s.tension > 70) c.loyalty = clamp(c.loyalty - 1, 5, 100);
+      c.status = c.loyalty >= 75 ? 'Loyal' : c.loyalty >= 55 ? 'Watch' : c.loyalty >= 38 ? 'Leak Risk' : 'Coup Risk';
+    });
+
+    // Unlock Golden Age / Peace / Surveillance State milestones
+    if (s.approval >= 72 && s.growth >= 3.0 && s.inflation <= 3.5) unlockEnding('ec_golden');
+    if (restCount >= 3) unlockEnding('as_police');
+    if ((state.wars || []).length === 0 && s.tension <= 25 && state.turn >= 5) unlockEnding('as_peace');
+
+    // Summary line for Week Advanced banner
+    const dT = Number((s.treasury - prevTreasury).toFixed(1));
+    const dA = s.approval - prevApp;
+    state.lastTurnSummary = `Treasury ${dT>=0?'+':''}${state.currency}${dT}B · Sectors +${state.currency}${(sectorRev*0.35).toFixed(1)}B · Wars ${state.wars.length} · Territories ${state.controlledTerritories.length} · App ${dA>=0?'+':''}${dA}%`;
 
     // Reset dept briefs' chosen flags for new turn
     state.depts.forEach(d => { d.chosen = null; });
@@ -3040,6 +3160,7 @@
               applyOppFx({ street: 15, pmApp: -18, exposure: 18 }, 'PLOT SUCCESS: PM neutralized — snap election & power vacuum!');
               state.headlines.unshift(`SHOCK: Ruling PM assassinated in ${state.countryName}! Emergency caretaker transition underway.`);
             } else if (roll < 72) {
+              unlockEnding('as_martyr');
               applyOppFx({ street: -10, exposure: 28, pmApp: 12 }, 'BOTCHED ATTEMPT: PM survives — crackdown & manhunt launched!');
               state.headlines.unshift(`ALERT: PM survives assassination attempt — opposition offices raided!`);
             } else {
@@ -3111,7 +3232,7 @@
     state.lastWeekBanner = {
       turn: state.turn,
       date: `${state.date.day} ${MONTHS[state.date.month]} ${state.date.year}`,
-      summary: `${completed.length ? `${completed.length} op${completed.length===1?'':'s'} completed · ` : ''}1 new briefing${evTemplate?.replyRequired ? ' (reply needed)' : ''}`
+      summary: `${state.lastTurnSummary || 'Turn advanced'} · 1 new briefing${evTemplate?.replyRequired ? ' (reply needed)' : ''}`
     };
 
     // Black Swan chance (higher on Brutal; includes Assassination Attempt on your life)
@@ -4296,6 +4417,35 @@
         </div>
       </div>
 
+      <div class="card card-gold" id="sectorsCard">
+        <div class="card-label" style="flex-wrap:wrap; gap:6px;">
+          <span>🏭 National Economy &amp; Resource Sectors (10)</span>
+          <span class="badge badge-emerald">+${state.currency}${((ensureStrategicState(), state.sectors).reduce((a,s)=>a+Number(s.revenue||0),0)*0.35).toFixed(1)}B/t</span>
+        </div>
+        <div class="text-xs text-dim mb-2">Upgrade <strong>Oil, Gas, Solar, Mineral Mining, Tourism, Flights, Freight, Production, Agriculture &amp; Telecom</strong>. Toggle ownership (State / Mixed / Private) or adjust export tax.</div>
+        <div style="display:flex; flex-direction:column; gap:7px;">
+          ${(state.sectors || []).map((sec, idx) => `
+            <div class="card-inset" style="padding:7px 8px;">
+              <div class="row-between">
+                <strong style="font-size:12px;">${sec.icon} ${esc(sec.name)} <button type="button" class="info-dot-btn" data-info-sector="${idx}" title="Sector info">i</button></strong>
+                <span class="badge ${sec.level>=70?'badge-emerald':sec.level>=40?'badge-gold':'badge-red'}">Lv ${sec.level}% · ${esc(sec.owner)}</span>
+              </div>
+              <div class="bar-track" style="height:5px; margin:4px 0;"><div class="bar-fill bar-emerald" style="width:${sec.level}%"></div></div>
+              <div class="row-between text-xs text-dim mb-1">
+                <span>Rev: <strong class="text-emerald">${state.currency}${((sec.revenue||0)*0.35).toFixed(2)}B/t</strong> · Energy: <strong>${sec.energy>=0?'+':''}${sec.energy}</strong></span>
+                <span>Tax: <strong class="text-gold">${sec.tax}%</strong></span>
+              </div>
+              <div class="row wrap" style="gap:5px;">
+                <button type="button" class="btn btn-gold btn-sm" style="padding:3px 7px; font-size:10px;" data-sec-up="${idx}">+ Upgrade (-${state.currency}${sec.cost}B)</button>
+                <button type="button" class="btn btn-sm" style="padding:3px 7px; font-size:10px;" data-sec-own="${idx}">Ownership: ${esc(sec.owner)}</button>
+                <button type="button" class="btn btn-sm" style="padding:3px 7px; font-size:10px;" data-sec-tax="${idx}:-3">Tax -</button>
+                <button type="button" class="btn btn-sm" style="padding:3px 7px; font-size:10px;" data-sec-tax="${idx}:3">Tax +</button>
+              </div>
+            </div>`).join('')}
+        </div>
+        ${featureDirectiveBox('sectors_dir', 'Oil, gas, solar, mining, tourism, flight or freight directive…', `ECONOMY & RESOURCE SECTORS DIRECTIVE (${state.countryName})`, 'Order')}
+      </div>
+
       ${loansCard}
 
       ${state.depts.map(d => {
@@ -4483,6 +4633,18 @@
               <button type="button" class="btn btn-gold btn-sm" data-net-upgrade="${idx}">Expand (+12%) · ${state.currency}${n.cost}B</button>
             </div>`).join('')}
           ${featureDirectiveBox('opp_net', 'Network / mobilization directive (e.g. build encrypted radios)…', `OPPOSITION NETWORK DIRECTIVE (${state.countryName}, ${state.party})`, 'Order')}
+        </div>
+        <div class="card card-gold" id="oppRacesCard">
+          <div class="card-label"><span>🚀 National Global Races (5 Tracks)</span><span class="gold-text">Live Tracker</span></div>
+          ${(ensureStrategicState(), state.races).map(r => `
+            <div class="card-inset mb-2">
+              <div class="row-between">
+                <strong style="font-size:12px;">${r.icon} ${esc(r.name)}</strong>
+                <span class="badge ${r.won?'badge-emerald':r.you>=r.rival?'badge-cyan':'badge-red'}">${r.won?'WON 🏆':r.you>=r.rival?'Leading':'Behind'}</span>
+              </div>
+              <div class="row-between text-xs mt-1"><span class="text-emerald">Nation: ${r.you}%</span><span class="text-dim">${esc(r.rivalName)}: ${r.rival}%</span></div>
+              <div class="bar-track" style="height:5px; margin-top:3px;"><div class="bar-fill bar-emerald" style="width:${r.you}%"></div></div>
+            </div>`).join('')}
         </div>
       `;
     }
@@ -4934,15 +5096,15 @@
         <div class="text-xs text-dim mb-2">Drag any slider below to edit live. Budget holds automatically every turn until changed.</div>
         <div class="field">
           <label for="taxSlider" id="taxSliderLbl">Headline Tax Rate (${state.budget.taxRate}%)</label>
-          <input id="taxSlider" type="range" min="15" max="60" value="${state.budget.taxRate}" style="accent-color:var(--gold); width:100%;" />
+          <input id="taxSlider" type="range" min="15" max="60" value="${state.budget.taxRate}" style="accent-color:var(--gold); width:100%;" ${isOpp ? 'disabled' : ''} />
           <div class="text-xs text-dim" id="taxImpactLbl">${state.budget.taxRate > 42 ? 'High tax: +Treasury revenue, -Approval, -Growth' : state.budget.taxRate < 30 ? 'Low tax: +Approval, +Growth, -Treasury revenue' : 'Balanced tax rate: steady revenue and growth'}</div>
         </div>
         <div class="row-between text-xs mb-2" style="padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid var(--border); gap:6px; flex-wrap:wrap;">
           <span>Total Allocation: <strong id="budgetTotalLbl" class="tabular ${allocTotal===100?'text-emerald':'text-gold'}">${allocTotal}%</strong> / 100%</span>
-          <div class="row" style="gap:10px;">
+          ${isOpp ? '<span class="text-dim">🔒 Read-only</span>' : `<div class="row" style="gap:10px;">
             <button type="button" class="text-gold text-xs" style="font-weight:700;" id="btnAutoBalanceBudget">Auto-Balance 100%</button>
             <button type="button" class="text-emerald text-xs" style="font-weight:700;" id="btnAddBudgetLine">+ Add Line</button>
-          </div>
+          </div>`}
         </div>
         ${allocEntries.map(([k,v], idx) => {
           const d = formatBudgetDelta(k, Number(v));
@@ -4952,11 +5114,11 @@
               <label for="bAlloc_${idx}" style="display:flex; align-items:center; gap:2px;">${esc(k)} <button type="button" class="info-dot-btn" data-info-budget="${esc(k)}" aria-label="Info about ${esc(k)}" title="What this budget does">i</button></label>
               <strong class="tabular text-gold" id="bAllocVal_${idx}">${v}%</strong>
             </div>
-            <input type="range" id="bAlloc_${idx}" data-alloc-key="${esc(k)}" data-alloc-idx="${idx}" min="0" max="60" value="${v}" style="accent-color:var(--gold); width:100%;" />
+            <input type="range" id="bAlloc_${idx}" data-alloc-key="${esc(k)}" data-alloc-idx="${idx}" min="0" max="60" value="${v}" style="accent-color:var(--gold); width:100%;" ${isOpp ? 'disabled' : ''} />
             <div class="impact-line ${d.cls}" id="bAllocImp_${idx}">${esc(d.text)}</div>
           </div>`;
         }).join('')}
-        ${/opposition/i.test(state.role || '')
+        ${isOpp
           ? `<div class="card-inset text-xs text-dim mt-2" style="text-align:center;">🔒 <strong>Opposition Mode:</strong> Ruling government controls the national budget. Win an election or No-Confidence Vote to enact budgets.</div>`
           : `<button type="button" class="btn btn-gold btn-sm btn-block mt-2" id="btnApplyBudget">Apply Edited Budget</button>`}
       </div>
@@ -5081,6 +5243,76 @@
           🧭 OPEN STRATEGIC MAP →
         </button>
         <div class="map-hero-sub">Borders, frontlines, blockades, supply routes, and election map</div>
+      </div>
+
+      <div class="card card-gold" id="ideologyCard">
+        <div class="card-label">
+          <span>🧭 National Ideology &amp; System</span>
+          <button type="button" class="btn btn-gold btn-sm" id="btnOpenIdeology">Change Ideology</button>
+        </div>
+        <div class="text-xs text-dim">Current: <strong class="text-gold">${esc((ensureStrategicState(), state.ideology))}</strong> · Force ideology changes on rival nations via War Victory, Puppet States, or Covert Coups.</div>
+        ${featureDirectiveBox('ideo_dir', 'Ideology, reform or cultural directive…', `IDEOLOGY & SYSTEM REFORM DIRECTIVE (${state.countryName})`, 'Order')}
+      </div>
+
+      <div class="card card-red" id="warsCard">
+        <div class="card-label" style="flex-wrap:wrap; gap:6px;">
+          <span>⚔ Wars, Attack &amp; Annexation (${(state.wars || []).length})</span>
+          <button type="button" class="btn btn-red btn-sm" id="btnDeclareWar">⚔ Attack / Declare War</button>
+        </div>
+        <div class="text-xs text-dim mb-2">Attack any country, region, or city. Reach <strong>100% War Score</strong> (or force settlement) to <strong>Annex, Install Puppet, Change Ideology, or Extract Reparations</strong>.</div>
+        ${(state.wars || []).length ? state.wars.map(w => `
+          <div class="card-inset mb-2">
+            <div class="row-between">
+              <strong style="font-size:12.5px;">${w.flag} ${esc(w.location)} (${esc(w.targetName)})</strong>
+              <span class="badge ${w.progress>=100?'badge-emerald':'badge-red'}">${w.progress}%</span>
+            </div>
+            <div class="text-xs text-dim mt-1">Scope: ${esc(w.scope)} · Cost: -${state.currency}${w.costPerTurn}B/t · Casualties: ${w.casualties||0}</div>
+            <div class="bar-track" style="height:6px; margin:5px 0;"><div class="bar-fill ${w.progress>=100?'bar-emerald':'bar-red'}" style="width:${w.progress}%"></div></div>
+            <div class="row wrap" style="gap:6px;">
+              ${w.progress < 100 ? `<button type="button" class="btn btn-gold btn-sm" data-war-boost="${w.id}">🚀 Surge Offensive (-${state.currency}2B)</button>` : ''}
+              <button type="button" class="btn ${w.progress>=100?'btn-emerald':'btn-cyan'} btn-sm" data-war-peace="${w.id}">${w.progress>=100?'🏆 Claim Victory / Terms':'🕊 Peace Terms'}</button>
+            </div>
+          </div>`).join('') : '<div class="text-xs text-dim">No active wars. Tap <strong>⚔ Attack / Declare War</strong> above to launch a campaign.</div>'}
+        ${featureDirectiveBox('wars_dir', 'War, invasion, blockade or peace directive…', `WAR & CONQUEST DIRECTIVE (${state.countryName})`, 'Order')}
+      </div>
+
+      <div class="card card-gold" id="territoriesCard">
+        <div class="card-label">
+          <span>🏴 Controlled &amp; Annexed Territories (${(state.controlledTerritories || []).length})</span>
+          <span class="badge badge-emerald">+${state.currency}${((state.controlledTerritories||[]).reduce((a,t)=>a+Number(t.revenuePerTurn||0),0)).toFixed(1)}B/t</span>
+        </div>
+        ${(state.controlledTerritories || []).length ? state.controlledTerritories.map((t, idx) => `
+          <div class="card-inset mb-2">
+            <div class="row-between">
+              <strong style="font-size:12.5px;">${t.flag} ${esc(t.name)}</strong>
+              <span class="badge ${t.unrest>=70?'badge-red':'badge-gold'}">${esc(t.controlType)} · Unrest ${t.unrest}%</span>
+            </div>
+            <div class="text-xs text-dim mt-1">Pop: <strong>${t.population}M</strong> · Tax: <strong class="text-gold">${t.taxRate}%</strong> · Rev: <strong class="text-emerald">+${state.currency}${t.revenuePerTurn}B/t</strong> · Ideology: ${esc(t.ideology)}</div>
+            <div class="kpi-mini-grid" style="margin-top:5px;">
+              <div class="kpi-mini"><div class="kpi-mini-label">Infra</div><div class="kpi-mini-val" style="font-size:11px;">${t.infra}%</div></div>
+              <div class="kpi-mini"><div class="kpi-mini-label">Prod</div><div class="kpi-mini-val" style="font-size:11px;">${t.production}%</div></div>
+              <div class="kpi-mini"><div class="kpi-mini-label">Agri</div><div class="kpi-mini-val" style="font-size:11px;">${t.agriculture}%</div></div>
+              <div class="kpi-mini"><div class="kpi-mini-label">Energy</div><div class="kpi-mini-val" style="font-size:11px;">${t.energy}%</div></div>
+            </div>
+            <div class="row wrap mt-2" style="gap:5px;">
+              <button type="button" class="btn btn-sm" style="padding:3px 6px; font-size:10px;" data-ter-act="${idx}:tax_down">Tax -</button>
+              <button type="button" class="btn btn-sm" style="padding:3px 6px; font-size:10px;" data-ter-act="${idx}:tax_up">Tax +</button>
+              <button type="button" class="btn btn-gold btn-sm" style="padding:3px 6px; font-size:10px;" data-ter-act="${idx}:infra">+ Infra</button>
+              <button type="button" class="btn btn-gold btn-sm" style="padding:3px 6px; font-size:10px;" data-ter-act="${idx}:prod">+ Prod</button>
+              <button type="button" class="btn btn-gold btn-sm" style="padding:3px 6px; font-size:10px;" data-ter-act="${idx}:agri">+ Agri</button>
+              <button type="button" class="btn btn-gold btn-sm" style="padding:3px 6px; font-size:10px;" data-ter-act="${idx}:energy">+ Energy</button>
+              <button type="button" class="btn btn-cyan btn-sm" style="padding:3px 6px; font-size:10px;" data-ter-act="${idx}:pacify">🕊 Pacify</button>
+              <button type="button" class="btn btn-red btn-sm" style="padding:3px 6px; font-size:10px;" data-ter-act="${idx}:release">Release</button>
+            </div>
+          </div>`).join('') : '<div class="text-xs text-dim">Win wars and choose <strong>Annex</strong> or <strong>Puppet</strong> to control foreign countries, regions, and cities here.</div>'}
+        ${featureDirectiveBox('ter_dir', 'Controlled territory tax, energy, infra or pacification order…', `TERRITORY GOVERNANCE DIRECTIVE (${state.countryName})`, 'Order')}
+      </div>
+
+      <div class="card" id="worldRacesCard">
+        <div class="card-label"><span>🚀 Space, Arms, Production &amp; Agri Races (5)</span><button type="button" class="text-gold text-xs" style="font-weight:700;" data-jump="rnd">Open R&amp;D →</button></div>
+        <div class="row wrap" style="gap:6px;">
+          ${(state.races || []).map(r => `<span class="chip ${r.won?'chip-emerald':r.you>=r.rival?'chip-cyan':'chip-gold'}">${r.icon} ${esc(r.name.split(' ')[0])}: ${r.won?'WON 🏆':r.you+'% vs '+r.rival+'%'}</span>`).join('')}
+        </div>
       </div>
 
       <div class="card">
@@ -5415,6 +5647,16 @@
         <span class="badge ${o.exiled ? 'badge-red' : 'badge-gold'}">${esc(arch.label)}</span>
       </div>
 
+      ${o.exiled ? `
+      <div class="card card-red" id="oppExileCard">
+        <div class="card-label"><span>✈ Operating From Exile</span><span class="badge badge-red">Exiled</span></div>
+        <div class="text-xs text-dim mb-2">Arrest warrants remain active back home. Lobby foreign powers for an amnesty deal or smuggle yourself back when Street Power ≥ 65%.</div>
+        <div class="row wrap" style="gap:6px;">
+          <button type="button" class="btn btn-gold btn-sm" id="btnOppAmnesty">🕊 Negotiate Amnesty (-${state.currency}1.5B)</button>
+          <button type="button" class="btn btn-red btn-sm" id="btnOppReturn">⚡ Dramatic Return Home</button>
+        </div>
+      </div>` : ''}
+
       <div class="card card-gold" id="oppArchetypeMatrixCard">
         <div class="card-label"><span>Regime Archetype Matrix</span><span class="gold-text">${esc(arch.label)}</span></div>
         <div class="kpi-mini-grid" style="margin-top:4px;">
@@ -5562,6 +5804,22 @@
         <button type="button" class="btn btn-sm" id="btnLoadLastSaveSet">📂 Load Last Save</button>
         <button type="button" class="btn btn-sm" id="btnDeleteSaveSet">🗑 Delete Save</button>
         <button type="button" class="btn btn-sm" id="btnOpenEndingsGallery">🏆 Endings (${getUnlockedEndings().length}/${ENDINGS.length})</button>
+        <button type="button" class="btn btn-cyan btn-sm" id="btnOpenTimeline">📜 Timeline (${(state.timeline||[]).length})</button>
+        <button type="button" class="btn btn-sm" id="btnUndoTurn" ${undoSnapshotRaw ? '' : 'disabled'}>↩ Undo Last Turn</button>
+      </div>
+      <div class="divider"></div>
+      <div class="card-label"><span>Manual Save Slots (3)</span></div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        ${[1,2,3].map(n => {
+          const sl = loadFromSlot(n);
+          return `<div class="card-inset row-between" style="padding:6px 8px; gap:6px;">
+            <span class="text-xs">${sl ? `<strong>Slot ${n}:</strong> ${esc(sl.label)}` : `<span class="text-dim">Slot ${n}: Empty</span>`}</span>
+            <div class="row" style="gap:5px;">
+              <button type="button" class="btn btn-gold btn-sm" style="padding:2px 7px; font-size:10px;" data-slot-save="${n}">Save</button>
+              <button type="button" class="btn btn-sm" style="padding:2px 7px; font-size:10px;" data-slot-load="${n}" ${sl?'':'disabled'}>Load</button>
+            </div>
+          </div>`;
+        }).join('')}
       </div>
       <div class="divider"></div>
       <div class="card-label"><span>SAVE Snapshot Export (Zero Memory Loss)</span></div>
@@ -5581,6 +5839,31 @@
     document.getElementById('btnClearAiCache').onclick = () => { clearLocalAiCache(); };
     const btnEndGal = document.getElementById('btnOpenEndingsGallery');
     if (btnEndGal) btnEndGal.onclick = () => { dlg.close(); openEndingsGallery(); };
+    const btnTl = document.getElementById('btnOpenTimeline');
+    if (btnTl) btnTl.onclick = () => { dlg.close(); openTimelineModal(); };
+    const btnUndo = document.getElementById('btnUndoTurn');
+    if (btnUndo) btnUndo.onclick = () => {
+      if (!undoSnapshotRaw) { showToast('Nothing to undo yet.'); return; }
+      try {
+        state = JSON.parse(undoSnapshotRaw);
+        undoSnapshotRaw = null;
+        dlg.close(); saveState(); render();
+        showToast('Rolled back 1 turn!');
+      } catch (_) { showToast('Undo failed.'); }
+    };
+    dlg.querySelectorAll('[data-slot-save]').forEach(b => {
+      b.onclick = () => {
+        const n = Number(b.dataset.slotSave);
+        if (saveToSlot(n)) { showToast(`Saved to Slot ${n}!`); dlg.close(); openSettingsDialog(); }
+      };
+    });
+    dlg.querySelectorAll('[data-slot-load]').forEach(b => {
+      b.onclick = () => {
+        const n = Number(b.dataset.slotLoad);
+        const sl = loadFromSlot(n);
+        if (sl && sl.state) { state = sl.state; saveState(); dlg.close(); render(); showToast(`Loaded Slot ${n}!`); }
+      };
+    });
     document.getElementById('btnManualSaveGame').onclick = () => {
       const ok = saveState('Manual Save');
       if (ok) {
@@ -6091,7 +6374,7 @@
   const COUNTRY_ARCHETYPE = {
     UK: 'democracy', US: 'democracy', DE: 'democracy', JP: 'democracy', AU: 'democracy',
     CA: 'democracy', FR: 'democracy', IT: 'democracy', GR: 'democracy', KR: 'democracy',
-    NZ: 'democracy', SG: 'democracy', CL: 'democracy',
+    NZ: 'democracy', SG: 'democracy', CL: 'democracy', IL: 'democracy',
     PK: 'hybrid', TR: 'hybrid', BR: 'hybrid', NG: 'hybrid', AR: 'hybrid',
     ZA: 'hybrid', ID: 'hybrid', MY: 'hybrid', CO: 'hybrid', PA: 'hybrid',
     KZ: 'hybrid', GE: 'hybrid', AM: 'hybrid', IN: 'hybrid',
@@ -6102,14 +6385,49 @@
   };
 
   const COUNTRY_INSURGENTS = {
-    PK: 'Border Separatists & Militant Wing', IN: 'Regional Insurgent Front',
-    AF: 'Armed Resistance Commanders', PS: 'Cross-Faction Armed Brigades',
-    UA: 'Breakaway Sabotage Network', RU: 'Underground Partisan Cells',
-    CN: 'Separatist & Exile Networks', IR: 'Border Opposition Militias',
-    TR: 'Outlawed Separatist Cells', CO: 'Guerrilla & Cartel Factions',
-    VE: 'Defector Rebel Front', NG: 'Delta Militant Syndicates',
-    ID: 'Archipelago Separatist Front', MY: 'Clandestine Border Network',
-    SA: 'Sectarian Dissident Cells', EG: 'Sinai Underground Network'
+    PK: ['Baloch/Border Separatists', 'Banned Militant Wing', 'Tribal Smuggler Network'],
+    IN: ['Regional Insurgent Front', 'Naxal Corridor Cells', 'Cross-Border Militant Wing'],
+    AF: ['Armed Resistance Commanders', 'Border Warlord Factions', 'Splinter Insurgent Cells'],
+    PS: ['Cross-Faction Armed Brigades', 'Tunnel Logistics Network', 'Refugee Camp Militias'],
+    UA: ['Breakaway Sabotage Network', 'Occupied-Zone Partisans', 'Border Proxy Units'],
+    RU: ['Underground Partisan Cells', 'Caucasus Rebel Network', 'Defector Paramilitaries'],
+    CN: ['Separatist & Exile Networks', 'Underground Cyber Dissidents', 'Border Smuggler Rings'],
+    IR: ['Border Opposition Militias', 'Baloch/Kurdish Armed Cells', 'Exile Sabotage Network'],
+    TR: ['Outlawed Separatist Cells', 'Border Militant Factions', 'Radical Underground Wing'],
+    CO: ['Guerrilla Dissident Front', 'Cartel Armed Syndicates', 'Border Smuggler Clans'],
+    VE: ['Defector Rebel Front', 'Cross-Border Paramilitaries', 'Cartel Enforcer Rings'],
+    NG: ['Delta Militant Syndicates', 'Northern Insurgent Cells', 'Banditry Cartel Networks'],
+    ID: ['Archipelago Separatist Front', 'Eastern Jungle Militants', 'Maritime Piracy Ring'],
+    MY: ['Clandestine Border Network', 'Maritime Smuggler Syndicate', 'Banned Extremist Cells'],
+    SA: ['Sectarian Dissident Cells', 'Southern Border Militants', 'Royalist Faction Network'],
+    EG: ['Sinai Underground Network', 'Banned Brotherhood Cells', 'Cross-Border Smugglers'],
+    US: ['Sovereign Militia Cells', 'Domestic Extremist Wing', 'Cartel Border Network'],
+    UK: ['Splinter Paramilitary Wing', 'Underground Cyber Collective', 'Port Smuggling Ring'],
+    FR: ['Radical Black-Bloc Cells', 'Regional Separatist Wing', 'Port Sabotage Network'],
+    DE: ['Far-Right Armed Cells', 'Autonomous Sabotage Wing', 'Underground Weapons Ring'],
+    JP: ['Yakuza Syndicate Wing', 'Radical Leftist Remnants', 'Maritime Smuggling Ring'],
+    KR: ['Cross-Border Espionage Cells', 'Cyber Sabotage Syndicate', 'Illegal Union Militants'],
+    KP: ['Defector Broker Network', 'Border Black-Market Ring', 'Exile Radio Cells'],
+    BR: ['Favela Syndicate Factions', 'Amazon Illegal Mining Arm', 'Border Cartel Network'],
+    AR: ['Radical Piquetero Factions', 'Border Smuggling Cartels', 'Anarchist Sabotage Cells'],
+    CL: ['Southern Separatist Wing', 'Radical Street Brigades', 'Narco-Port Syndicates'],
+    CA: ['Anti-State Militia Cells', 'Pipeline Sabotage Front', 'Border Smuggling Network'],
+    AU: ['Extremist Sovereign Cells', 'Maritime Smuggling Ring', 'Cyber Sabotage Collective'],
+    NZ: ['Radical Anti-Mandate Wing', 'Maritime Trafficking Ring', 'Cyber Activist Cells'],
+    IT: ['Organized Crime Syndicates', 'Anarchist Sabotage Cells', 'Illegal Port Cartels'],
+    GR: ['Urban Guerrilla Cells', 'Radical Strike Brigades', 'Aegean Smuggling Ring'],
+    SG: ['Regional Terror Sleeper Cell', 'Maritime Piracy Syndicate', 'Encrypted Cyber Ring'],
+    MA: ['Southern Separatist Front', 'Cross-Border Smugglers', 'Clandestine Islamist Cells'],
+    ZA: ['Rail/Grid Sabotage Syndicate', 'Illegal Mining Cartels', 'Taxi War Enforcers'],
+    IL: ['Cross-Border Militant Wing', 'Underground Settler Extremists', 'Tunnel Smuggling Ring'],
+    KZ: ['Steppe Clan Militias', 'Border Smuggling Network', 'Exile Oligarch Cells'],
+    BY: ['Rail Partisan Underground', 'Exile Volunteer Brigade', 'Encrypted Cyber Cells'],
+    UZ: ['Border Islamist Cells', 'Cross-Border Cartels', 'Underground Dissident Ring'],
+    GE: ['Breakaway Proxy Militias', 'Cyber Sabotage Network', 'Cross-Border Smugglers'],
+    AZ: ['Border Armed Cells', 'Separatist Remnant Network', 'Pipeline Sabotage Ring'],
+    AM: ['Radical Nationalist Wing', 'Border Militia Factions', 'Cross-Border Smugglers'],
+    PA: ['Darien Trafficking Cartels', 'Canal Sabotage Ring', 'Cross-Border Syndicates'],
+    USSR_EX: ['Post-Soviet Partisan Front', 'Breakaway Armed Enclaves', 'Black-Market Arms Ring']
   };
 
   function isOppositionMode() { return !!state && /opposition/i.test(state.role || ''); }
@@ -6372,7 +6690,236 @@
     if (state.consumableTaxes && !state._baselineConsumableTaxes) {
       state._baselineConsumableTaxes = { ...state.consumableTaxes };
     }
+    if (!state.ideology) {
+      const ak = getArchKey(state.countryKey);
+      state.ideology = ak === 'monarchy' ? 'Constitutional Monarchy' : ak === 'autocracy' ? 'Authoritarian' : ak === 'conflict' ? 'Nationalist' : ak === 'hybrid' ? 'Market Capitalist' : 'Democracy';
+    }
+    if (!state.countryIdeologies || typeof state.countryIdeologies !== 'object') {
+      state.countryIdeologies = {};
+      Object.keys(COUNTRIES).forEach(k => {
+        const ak = getArchKey(k);
+        state.countryIdeologies[k] = k === 'CN' || k === 'KP' || k === 'VE' ? 'Socialist' : k === 'IR' || k === 'AF' ? 'Theocratic' : ak === 'monarchy' ? 'Monarchy' : ak === 'autocracy' ? 'Authoritarian' : 'Democracy';
+      });
+    }
+    if (!Array.isArray(state.wars)) state.wars = [];
+    if (!Array.isArray(state.controlledTerritories)) state.controlledTerritories = [];
+    if (!Array.isArray(state.timeline)) state.timeline = [];
+    if (!Array.isArray(state.sectors)) {
+      state.sectors = [
+        { id: 'oil', name: 'Oil & Petroleum', icon: '🛢', level: 48, tax: 22, owner: 'State', cost: 2.0, desc: 'Crude extraction, refineries & strategic petroleum exports.', energy: 12 },
+        { id: 'gas', name: 'Natural Gas & LNG', icon: '🔥', level: 44, tax: 20, owner: 'Mixed', cost: 1.8, desc: 'Pipelines, LNG terminals, heating & industrial fuel.', energy: 10 },
+        { id: 'solar', name: 'Solar & Renewables', icon: '☀️', level: 32, tax: 10, owner: 'Mixed', cost: 1.6, desc: 'Solar farms, wind grids, hydro & clean power security.', energy: 9 },
+        { id: 'mining', name: 'Mineral Mining & Rare Earths', icon: '⛏', level: 38, tax: 18, owner: 'Mixed', cost: 1.9, desc: 'Lithium, copper, iron, gold & defense-grade minerals.', energy: 0 },
+        { id: 'tourism', name: 'Tourism & Hospitality', icon: '🏨', level: 42, tax: 15, owner: 'Private', cost: 1.3, desc: 'Heritage, resorts, visas, hotels & foreign FX inflow.', energy: 0 },
+        { id: 'flights', name: 'Aviation & Flights', icon: '✈️', level: 46, tax: 16, owner: 'Mixed', cost: 1.7, desc: 'National airlines, airports, passenger & air routes.', energy: -2 },
+        { id: 'freight', name: 'Freight & Shipping', icon: '🚢', level: 45, tax: 14, owner: 'Mixed', cost: 1.8, desc: 'Ports, rail cargo, logistics corridors & maritime trade.', energy: -2 },
+        { id: 'production', name: 'Manufacturing & Production', icon: '🏭', level: 50, tax: 19, owner: 'Private', cost: 2.0, desc: 'Factories, autos, steel, semiconductors & exports.', energy: -5 },
+        { id: 'agriculture', name: 'Agriculture & Food', icon: '🌾', level: 54, tax: 8, owner: 'Private', cost: 1.4, desc: 'Grains, livestock, irrigation & food price stability.', energy: -1 },
+        { id: 'telecom', name: 'Digital, AI & Telecom', icon: '📡', level: 40, tax: 17, owner: 'Private', cost: 1.8, desc: 'Fiber, 5G, data centers, cloud exports & cyber shield.', energy: -2 }
+      ];
+    }
+    // Apply one-time background perk so chosen backstory actually matters
+    if (state.background && !state._bgApplied) {
+      const bg = String(state.background).toLowerCase();
+      if (/union|labour|worker/.test(bg)) { const u = state.groups.find(g => g.id === 'unions'); if (u) u.sat = clamp(u.sat + 12, 0, 100); }
+      else if (/econ|bank|financ|business/.test(bg)) { state.stats.debtRatingScore = clamp((state.stats.debtRatingScore || 65) + 6, 0, 100); state.stats.growth = Number((state.stats.growth + 0.3).toFixed(1)); }
+      else if (/mil|army|veteran|general/.test(bg)) { const v = state.groups.find(g => g.id === 'veterans'); if (v) v.sat = clamp(v.sat + 15, 0, 100); state.traits.authority = Math.min(10, (state.traits.authority || 5) + 1); }
+      else if (/law|judge|rights|lawyer/.test(bg)) { state.traits.integrity = Math.min(10, (state.traits.integrity || 5) + 1); }
+      else if (/tech|cyber|scien|doctor/.test(bg)) { state.traits.intellect = Math.min(10, (state.traits.intellect || 5) + 1); }
+      state._bgApplied = true;
+    }
     if (isOppositionMode()) ensureOppositionState();
+  }
+
+  const IDEOLOGY_LIST = [
+    { id: 'Democracy', fx: 'Approval +1/t, Alliances boost, Coup risk near 0%' },
+    { id: 'Technocratic', fx: 'Growth +0.2/t, R&D & Races faster, slight populist drag' },
+    { id: 'Nationalist', fx: 'War progress +4%/t, Military loyalty up, Diplomacy tension' },
+    { id: 'Socialist', fx: 'Unions/Welfare boost, State sectors +25% rev, Debt caution' },
+    { id: 'Market Capitalist', fx: 'Growth +0.3/t, Private sectors +25% rev, Union pressure' },
+    { id: 'Theocratic', fx: 'Stability high, Rights group tension, Sanctions risk' },
+    { id: 'Authoritarian', fx: 'Curfew/crackdown cheaper, High control, Global backlash' },
+    { id: 'Constitutional Monarchy', fx: 'Debt stability, Traditional prestige, Moderate reforms' }
+  ];
+
+  function logTimeline(cat, text) {
+    if (!state) return;
+    if (!Array.isArray(state.timeline)) state.timeline = [];
+    const dStr = state.date ? `${state.date.day} ${MONTHS[state.date.month]} ${state.date.year}` : `Turn ${state.turn}`;
+    state.timeline.unshift({ turn: state.turn, date: dStr, cat: cat || 'State', text });
+    if (state.timeline.length > 120) state.timeline.length = 120;
+  }
+
+  let undoSnapshotRaw = null;
+  const SLOT_PREFIX = 'sovereign_slot_v1_';
+  function saveToSlot(slotNum) {
+    try {
+      const payload = JSON.stringify({ state, savedAt: Date.now(), label: `${state.countryName} · T${state.turn} · ${state.role}` });
+      localStorage.setItem(SLOT_PREFIX + slotNum, payload);
+      return true;
+    } catch (_) { return false; }
+  }
+  function loadFromSlot(slotNum) {
+    try {
+      const raw = localStorage.getItem(SLOT_PREFIX + slotNum);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (_) { return null; }
+  }
+
+  function openTimelineModal() {
+    ensureStrategicState();
+    const rows = state.timeline || [];
+    openActionDialog(
+      '📜 Campaign Timeline & Chronicle',
+      `<div style="max-height:58vh; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
+         ${rows.length ? rows.map(r => `
+           <div class="card-inset" style="padding:7px 9px;">
+             <div class="row-between text-xs"><span class="badge badge-gold">${esc(r.cat)}</span><span class="text-dim">T${r.turn} · ${esc(r.date)}</span></div>
+             <div class="text-xs mt-1" style="color:#e5e7eb; line-height:1.4;">${esc(r.text)}</div>
+           </div>`).join('') : '<div class="text-xs text-dim">No major chronicle events logged yet. Advance weeks, fight wars, change laws, or reshape sectors to build history.</div>'}
+       </div>`,
+      `<button type="button" class="btn btn-gold btn-sm" data-close-dlg="dlgAction">Close</button>`,
+      () => {}
+    );
+  }
+
+  function openIdeologyModal() {
+    ensureStrategicState();
+    openActionDialog(
+      '🧭 National Ideology & System Reform',
+      `<div class="text-xs text-dim mb-2">Current Ideology: <strong class="text-gold">${esc(state.ideology)}</strong>. Shifting ideology reshapes sector revenue, diplomacy, military loyalty, and global reactions.</div>
+       <div style="display:flex; flex-direction:column; gap:6px;">
+         ${IDEOLOGY_LIST.map(id => `
+           <button type="button" class="briefing-choice-card" data-pick-ideo="${esc(id.id)}" style="${state.ideology===id.id?'border-color:var(--gold);':''}">
+             <div class="row-between"><strong>${esc(id.id)}</strong>${state.ideology===id.id?'<span class="badge badge-emerald">Active</span>':''}</div>
+             <div class="text-xs text-dim">${esc(id.fx)}</div>
+           </button>`).join('')}
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Close</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-pick-ideo]').forEach(btn => {
+          btn.onclick = () => {
+            const next = btn.dataset.pickIdeo;
+            state.ideology = next;
+            applyFx({ tension: 5, approval: next === 'Democracy' ? 2 : -1 }, `Ideology Shift: ${state.countryName} → ${next}`);
+            logTimeline('Ideology', `Shifted national ideology to ${next}.`);
+            state.headlines.unshift(`HISTORIC REFORM: ${state.countryName} pivots toward ${next} governance!`);
+            dlg.close(); saveState(); render(); showToast(`Ideology set to ${next}`);
+          };
+        });
+      }
+    );
+  }
+
+  function openDeclareWarModal(presetKey = '') {
+    ensureStrategicState();
+    const targets = Object.keys(COUNTRIES).filter(k => k !== state.countryKey);
+    openActionDialog(
+      '⚔ Attack / Declare War',
+      `<div class="field"><label for="warTarget">Target Country</label>
+         <select id="warTarget" class="select">
+           ${targets.map(k => `<option value="${k}" ${k===presetKey?'selected':''}>${COUNTRIES[k].flag || '🌍'} ${esc(COUNTRIES[k].name)} (${esc(state.countryIdeologies[k] || 'Democracy')})</option>`).join('')}
+         </select>
+       </div>
+       <div class="two-grid">
+         <div class="field"><label for="warScope">Objective Scope</label>
+           <select id="warScope" class="select">
+             <option value="country">Full Country</option>
+             <option value="region">Border Region</option>
+             <option value="city">Strategic City</option>
+           </select>
+         </div>
+         <div class="field"><label for="warLoc">Region / City Name</label>
+           <input id="warLoc" class="input" placeholder="e.g. Northern Province / Port" />
+         </div>
+       </div>
+       <div class="card-inset text-xs text-dim">Launching war cuts DEFCON, raises global tension, costs Treasury per turn, and may trigger sanctions. Reaching <strong>100% War Score</strong> lets you <strong>Annex, Puppet, Change Ideology, or Extract Reparations</strong>.</div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-red btn-sm" id="btnConfirmWar">⚔ Launch Offensive</button>`,
+      (dlg) => {
+        document.getElementById('btnConfirmWar').onclick = () => {
+          const tk = document.getElementById('warTarget').value;
+          const tc = COUNTRIES[tk];
+          const scope = document.getElementById('warScope').value;
+          const loc = document.getElementById('warLoc').value.trim() || (scope === 'country' ? tc.name : scope === 'city' ? `${tc.capital || tc.name} Corridor` : `Northern ${tc.name}`);
+          const id = 'war_' + Date.now();
+          state.wars.unshift({
+            id, targetKey: tk, targetName: tc.name, flag: tc.flag || '🌍',
+            scope, location: loc, progress: 18, turnsActive: 0,
+            costPerTurn: scope === 'country' ? 2.4 : scope === 'region' ? 1.4 : 0.9,
+            casualties: 0
+          });
+          applyFx({ tension: 16, defcon: -1, approval: 1, treasury: -1.5 }, `WAR DECLARED: Offensive against ${loc} (${tc.name})`);
+          logTimeline('War', `Declared war on ${tc.name} (${scope}: ${loc}).`);
+          state.headlines.unshift(`BREAKING WAR: ${state.countryName} launches military offensive targeting ${loc}, ${tc.name}!`);
+          dlg.close(); saveState(); render(); showToast(`War launched against ${tc.name}!`);
+        };
+      }
+    );
+  }
+
+  function openPeaceTermsModal(warId) {
+    ensureStrategicState();
+    const w = state.wars.find(x => x.id === warId);
+    if (!w) return;
+    openActionDialog(
+      `🏆 Peace Settlement · ${w.targetName}`,
+      `<div class="card-inset mb-2">
+         <div class="row-between text-xs"><strong>${w.flag} ${esc(w.location)}</strong><span class="badge badge-emerald">War Score ${w.progress}%</span></div>
+         <div class="text-xs text-dim mt-1">Choose how to conclude the war with <strong>${esc(w.targetName)}</strong>:</div>
+       </div>
+       <div style="display:flex; flex-direction:column; gap:7px;">
+         <button type="button" class="briefing-choice-card" data-peace="annex">
+           <div class="row-between"><strong>Annex &amp; Direct Control</strong><span class="badge badge-red">High Unrest</span></div>
+           <div class="text-xs text-dim">Take full control of ${esc(w.location)} (tax, energy, production, agri, population, infra).</div>
+         </button>
+         <button type="button" class="briefing-choice-card" data-peace="puppet">
+           <div class="row-between"><strong>Install Puppet / Vassal Regime</strong><span class="badge badge-gold">Tribute</span></div>
+           <div class="text-xs text-dim">Lower unrest, auto-alliance + tribute revenue + ideology flip.</div>
+         </button>
+         <button type="button" class="briefing-choice-card" data-peace="ideology">
+           <div class="row-between"><strong>Force Ideology Change</strong><span class="badge badge-cyan">Regime Flip</span></div>
+           <div class="text-xs text-dim">Install your ideology (${esc(state.ideology)}) and withdraw troops.</div>
+         </button>
+         <button type="button" class="briefing-choice-card" data-peace="reparations">
+           <div class="row-between"><strong>War Reparations &amp; Oil/Mineral Deal</strong><span class="badge badge-emerald">+${state.currency}12B</span></div>
+           <div class="text-xs text-dim">Fast cash boost + trade goodwill, ends war cleanly.</div>
+         </button>
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Keep Fighting</button>`,
+      (dlg) => {
+        dlg.querySelectorAll('[data-peace]').forEach(btn => {
+          btn.onclick = () => {
+            const act = btn.dataset.peace;
+            state.wars = state.wars.filter(x => x.id !== w.id);
+            if (act === 'annex' || act === 'puppet') {
+              const pop = w.scope === 'country' ? 18.5 : w.scope === 'region' ? 4.8 : 1.4;
+              state.controlledTerritories.unshift({
+                id: 'ter_' + Date.now(), sourceKey: w.targetKey, name: w.location,
+                flag: w.flag, scope: w.scope, controlType: act === 'annex' ? 'Annexed' : 'Puppet',
+                population: pop, taxRate: act === 'annex' ? 22 : 14, unrest: act === 'annex' ? 56 : 28,
+                infra: 52, production: 48, agriculture: 50, energy: 46,
+                ideology: state.ideology, revenuePerTurn: Number((pop * 0.14).toFixed(1))
+              });
+              state.countryIdeologies[w.targetKey] = state.ideology;
+              applyFx({ approval: 4, tension: 8, treasury: 2.0 }, `${act === 'annex' ? 'ANNEXED' : 'PUPPETED'}: ${w.location}`);
+              logTimeline('Conquest', `${act === 'annex' ? 'Annexed' : 'Installed puppet in'} ${w.location} (${w.targetName}).`);
+              state.headlines.unshift(`VICTORY: ${state.countryName} ${act === 'annex' ? 'annexes' : 'establishes vassal rule over'} ${w.location}!`);
+            } else if (act === 'ideology') {
+              state.countryIdeologies[w.targetKey] = state.ideology;
+              applyFx({ approval: 3, tension: -4, poll: 2 }, `Regime Changed: ${w.targetName} → ${state.ideology}`);
+              logTimeline('Ideology', `Forced ideology change in ${w.targetName} to ${state.ideology}.`);
+              state.headlines.unshift(`REGIME SHIFT: ${w.targetName} transitions to ${state.ideology} after war settlement.`);
+            } else {
+              applyFx({ treasury: 12.0, tension: -6, approval: 2 }, `Reparations Collected from ${w.targetName} (+${state.currency}12B)`);
+              logTimeline('War', `Collected ${state.currency}12B reparations from ${w.targetName}.`);
+              state.headlines.unshift(`PEACE TREATY: ${w.targetName} agrees to ${state.currency}12B reparations to ${state.countryName}.`);
+            }
+            dlg.close(); saveState(); render(); showToast(`War with ${w.targetName} resolved!`);
+          };
+        });
+      }
+    );
   }
 
   function openEmergencyControlsModal() {
@@ -6708,7 +7255,9 @@
             if (act === 'concede') {
               state.whip.hostile = Math.max(0, state.whip.hostile - 4);
               state.whip.wavering = Math.max(0, state.whip.wavering - 5);
+              unlockEnding('nc_deal');
               applyFx({ treasury: -1.8, approval: 1, loyalty: 4 }, 'NC Vote Averted: Backbench concessions granted');
+              logTimeline('Parliament', 'No-Confidence averted via backbench concessions.');
               state.headlines.unshift(`PARLIAMENT: Rebels back down after ${state.leaderName || 'PM'} grants sweeping floor concessions.`);
               dlg.close(); saveState(); render(); showToast('No-Confidence averted (-4 hostile MPs)');
             } else if (act === 'speech') {
@@ -6716,15 +7265,19 @@
               if (pass) {
                 state.whip.hostile = Math.max(0, state.whip.hostile - 5);
                 state.traits.authority = Math.min(10, (state.traits.authority || 5) + 1);
+                unlockEnding('nc_iron');
                 applyFx({ approval: 3, poll: 2 }, 'NC Vote Survived: Roaring parliamentary speech');
+                logTimeline('Parliament', 'Floor speech crushed rebellion and rallied MPs.');
                 showToast('Speech rallied the House! (-5 hostile MPs)');
               } else {
                 state.whip.hostile += 2;
+                unlockEnding('nc_caretaker');
                 applyFx({ approval: -2, tension: 5 }, 'NC Speech Backfired: Rebels unmoved');
                 showToast('Speech fell flat (+2 hostile MPs)');
               }
               dlg.close(); saveState(); render();
             } else if (act === 'snap') {
+              unlockEnding('nc_caretaker');
               dlg.close();
               openElectionCampaignModal(true);
             } else {
@@ -6733,12 +7286,16 @@
               if (survived) {
                 state.whip.hostile = Math.max(0, Math.floor(state.whip.hostile * 0.4));
                 state.traits.authority = Math.min(10, (state.traits.authority || 5) + 1);
+                unlockEnding('nc_iron');
                 applyFx({ approval: 4, poll: 3, tension: -4 }, `NC Vote SURVIVED (${score} vs ${total - score})`);
+                logTimeline('Parliament', `Survived No-Confidence division (${score} vs ${total - score}).`);
                 state.headlines.unshift(`BREAKING: ${state.leaderName || 'Government'} survives Vote of No Confidence!`);
                 showToast(`SURVIVED Vote of No Confidence!`);
               } else {
                 state.whip.hostile = Math.max(2, state.whip.hostile - 3);
+                unlockEnding('nc_ousted');
                 applyFx({ approval: -5, poll: -4, tension: 10 }, `NC Vote LOST (${score} vs ${total - score}) — Coalition Reset`);
+                logTimeline('Parliament', `Lost No-Confidence vote (${score} vs ${total - score}).`);
                 state.headlines.unshift(`CRISIS: ${state.leaderName || 'Government'} LOSES confidence vote — emergency election looming!`);
                 showToast('LOST Vote of No Confidence! Election triggered.');
                 dlg.close(); saveState(); render();
@@ -6784,16 +7341,22 @@
               if (low) low.loyalty = 80, low.status = 'Replaced';
               state.traits.authority = Math.min(10, (state.traits.authority || 5) + 2);
               const rg = state.groups.find(g => g.id === 'rights'); if (rg) rg.sat = clamp(rg.sat - 8, 5, 100);
+              unlockEnding('cp_crushed');
               applyFx({ tension: 6, approval: 1 }, `Coup Plot Crushed: Purged ${plotterName}`);
+              logTimeline('Security', `Purged coup conspirators linked to ${plotterName}.`);
               showToast('Conspirators arrested & plot crushed');
             } else if (act === 'guard') {
               if (low) low.loyalty = 62, low.status = 'Watch';
+              unlockEnding('cp_guard');
               applyFx({ treasury: -1.2, approval: 2, tension: -3 }, `Capital Secured: Guard deployed against ${plotterName}`);
+              logTimeline('Security', `Loyal guard secured capital against ${plotterName}.`);
               showToast('Loyal guard deployed — plot thwarted');
             } else {
               if (low) low.loyalty = 74, low.status = 'Loyal';
               state.traits.authority = Math.max(1, (state.traits.authority || 5) - 1);
+              unlockEnding('cp_amnesty');
               applyFx({ tension: -6, loyalty: 5 }, `Coup Defused: Amnesty deal reached`);
+              logTimeline('Security', `Quiet amnesty & power-share ended coup plot.`);
               showToast('Amnesty deal defused coup risk');
             }
             state.headlines.unshift(`SECURITY: Attempted coup plot tied to ${plotterName} has been contained.`);
@@ -8063,10 +8626,23 @@
     document.querySelectorAll('[data-opp]').forEach(b => {
       b.onclick = () => {
         const k = b.dataset.opp;
-        if (k === 'coalition') applyFx({ poll: 2, approval: 1 }, 'Political Play: Coalition outreach');
-        else if (k === 'vonc') applyFx({ tension: 8, loyalty: -3, poll: 3 }, 'Political Play: Vote of No Confidence motion');
-        else if (k === 'strike') applyFx({ growth: -0.3, approval: -2, poll: 2 }, 'Political Play: General Strike called');
-        else applyFx({ sleaze: 2, approval: -1 }, 'Political Play: Scandal leaked to press');
+        const isOpp = isOppositionMode();
+        const ak = getArchKey(state.countryKey);
+        if (k === 'vonc' && isOpp && (ak === 'autocracy' || ak === 'monarchy')) {
+          showToast('No-Confidence locked under this regime archetype.'); return;
+        }
+        if (k === 'vonc' && isOpp) { openNoConfidenceModal(); return; }
+        if (isOpp) {
+          ensureOppositionState();
+          if (k === 'coalition') applyOppFx({ seats: 3, org: 4, pmApp: -1 }, 'Political Play: Coalition outreach (+3 seats)');
+          else if (k === 'strike') applyOppFx({ street: 8, pmApp: -3, exposure: ak === 'autocracy' ? 12 : 5 }, `Political Play: ${getProtestTerm(state.countryKey)} called`);
+          else applyOppFx({ pmApp: -4, street: 5, exposure: 5 }, 'Political Play: Scandal leaked to press');
+        } else {
+          if (k === 'coalition') applyFx({ poll: 2, approval: 1 }, 'Political Play: Coalition outreach');
+          else if (k === 'vonc') applyFx({ tension: 8, loyalty: -3, poll: 3 }, 'Political Play: Vote of No Confidence motion');
+          else if (k === 'strike') applyFx({ growth: -0.3, approval: -2, poll: 2 }, 'Political Play: General Strike called');
+          else applyFx({ sleaze: 2, approval: -1 }, 'Political Play: Scandal leaked to press');
+        }
         saveState(); render(); showToast('Political action executed');
       };
     });
@@ -8261,13 +8837,19 @@
             const doubleCross = Math.random() < 0.35;
             if (doubleCross) {
               state.opp.exiled = true;
+              unlockEnding('cp_junta');
               applyOppFx({ exposure: 35, street: -15 }, 'Junta Double-Cross! Generals Seized Power Alone');
+              logTimeline('Coup', 'Junta double-crossed opposition and forced exile.');
               state.headlines.unshift(`JUNTA DOUBLE-CROSS: Generals ousted the PM and issued warrants for ${state.party}!`);
               showToast('Junta double-crossed you — forced into Exile Office!');
             } else {
               state.role = 'Head of Government';
               state.stats.loyalMPs = Math.floor((state.stats.totalSeats || 336) * 0.54);
               applyFx({ approval: 4, tension: 12 }, 'Power-Share Coup: Became Puppet PM');
+              logTimeline('Coup', 'Took office as PM under military power-share.');
+              if ((state.opp.foreignDebt || []).length) {
+                state.inTray.unshift({ id: 'iou_' + Date.now(), tag: 'URGENT', cat: 'Urgent', title: `Foreign Backers Calling IOUs (${state.opp.foreignDebt.length})`, meta: `${state.opp.foreignDebt.join(', ')} demand concessions!`, age: 'new', ageWeeks: 0 });
+              }
               state.headlines.unshift(`POWER-SHARE: ${state.leaderName || state.party} takes office with military veto over defense.`);
               showToast('Power-Share succeeded! You are now PM (Military holds veto).');
               currentView = 'home';
@@ -8483,6 +9065,118 @@
         }
       });
     });
+
+    // ===== SECTORS (Oil, Gas, Solar, Mining, Tourism, Flights, Freight, Prod, Agri, Telecom) =====
+    document.querySelectorAll('[data-info-sector]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const sec = (state.sectors || [])[Number(btn.dataset.infoSector)];
+        if (sec) openInfoModal(sec.name, {
+          does: sec.desc,
+          raise: 'Upgrading raises weekly Treasury revenue, GDP growth, and (for energy sectors) power grid stability.',
+          cut: 'High sector tax boosts cash short-term but lowers output satisfaction; State ownership gains +25% under Socialist, Private gains +25% under Market Capitalist.',
+          risk: 'Negative energy balance across sectors raises inflation and drags GDP.',
+          who: 'Economy & Business Group, Labor Unions, Energy Lobby, Treasury.'
+        });
+      };
+    });
+    document.querySelectorAll('[data-sec-up]').forEach(btn => {
+      btn.onclick = () => {
+        const sec = (state.sectors || [])[Number(btn.dataset.secUp)];
+        if (!sec) return;
+        if (state.stats.treasury < sec.cost) { showToast(`Need ${state.currency}${sec.cost}B in Treasury.`); return; }
+        sec.level = Math.min(100, sec.level + 8);
+        applyFx({ treasury: -sec.cost, growth: 0.1 }, `Upgraded ${sec.name} → Lv ${sec.level}%`);
+        logTimeline('Economy', `Upgraded ${sec.name} to Lv ${sec.level}%.`);
+        saveState(); render(); showToast(`${sec.name} → Lv ${sec.level}%`);
+      };
+    });
+    document.querySelectorAll('[data-sec-own]').forEach(btn => {
+      btn.onclick = () => {
+        const sec = (state.sectors || [])[Number(btn.dataset.secOwn)];
+        if (!sec) return;
+        const order = ['State', 'Mixed', 'Private'];
+        sec.owner = order[(order.indexOf(sec.owner) + 1) % order.length];
+        logTimeline('Economy', `Set ${sec.name} ownership to ${sec.owner}.`);
+        saveState(); render(); showToast(`${sec.name}: ${sec.owner}`);
+      };
+    });
+    document.querySelectorAll('[data-sec-tax]').forEach(btn => {
+      btn.onclick = () => {
+        const [iStr, dStr] = btn.dataset.secTax.split(':');
+        const sec = (state.sectors || [])[Number(iStr)];
+        if (!sec) return;
+        sec.tax = clamp(sec.tax + Number(dStr), 0, 50);
+        saveState(); render(); showToast(`${sec.name} tax: ${sec.tax}%`);
+      };
+    });
+
+    // ===== IDEOLOGY, WARS, ANNEXATION & CONTROLLED TERRITORIES =====
+    const btnIdeo = document.getElementById('btnOpenIdeology');
+    if (btnIdeo) btnIdeo.onclick = openIdeologyModal;
+    const btnWar = document.getElementById('btnDeclareWar');
+    if (btnWar) btnWar.onclick = () => openDeclareWarModal();
+    document.querySelectorAll('[data-war-boost]').forEach(btn => {
+      btn.onclick = () => {
+        const w = (state.wars || []).find(x => x.id === btn.dataset.warBoost);
+        if (!w) return;
+        w.progress = Math.min(100, w.progress + 24);
+        applyFx({ treasury: -2.0, tension: 4 }, `Offensive Surge in ${w.location} (${w.progress}%)`);
+        if (w.progress >= 100) logTimeline('War', `Victory ready against ${w.targetName} (100% War Score)!`);
+        saveState(); render(); showToast(`${w.targetName} War Score: ${w.progress}%`);
+      };
+    });
+    document.querySelectorAll('[data-war-peace]').forEach(btn => {
+      btn.onclick = () => openPeaceTermsModal(btn.dataset.warPeace);
+    });
+    document.querySelectorAll('[data-ter-act]').forEach(btn => {
+      btn.onclick = () => {
+        const [iStr, act] = btn.dataset.terAct.split(':');
+        const idx = Number(iStr);
+        const t = (state.controlledTerritories || [])[idx];
+        if (!t) return;
+        if (act === 'tax_up') { t.taxRate = clamp(t.taxRate + 4, 0, 45); t.unrest = clamp(t.unrest + 5, 0, 100); showToast(`${t.name} tax → ${t.taxRate}%`); }
+        else if (act === 'tax_down') { t.taxRate = clamp(t.taxRate - 4, 0, 45); t.unrest = clamp(t.unrest - 5, 0, 100); showToast(`${t.name} tax → ${t.taxRate}%`); }
+        else if (act === 'infra') { t.infra = Math.min(100, t.infra + 10); t.unrest = clamp(t.unrest - 4, 0, 100); applyFx({ treasury: -1.0 }, `Territory Infra: ${t.name}`); }
+        else if (act === 'prod') { t.production = Math.min(100, t.production + 10); applyFx({ treasury: -1.0 }, `Territory Production: ${t.name}`); }
+        else if (act === 'agri') { t.agriculture = Math.min(100, t.agriculture + 10); applyFx({ treasury: -0.8 }, `Territory Agriculture: ${t.name}`); }
+        else if (act === 'energy') { t.energy = Math.min(100, t.energy + 10); applyFx({ treasury: -1.0 }, `Territory Energy: ${t.name}`); }
+        else if (act === 'pacify') { t.unrest = clamp(t.unrest - 16, 0, 100); applyFx({ treasury: -0.8, tension: -1 }, `Pacified ${t.name}`); }
+        else if (act === 'release') {
+          state.controlledTerritories.splice(idx, 1);
+          logTimeline('Territory', `Released ${t.name} to sovereign self-rule.`);
+          applyFx({ tension: -6, approval: 1 }, `Released Territory: ${t.name}`);
+          showToast(`Released ${t.name}`);
+        }
+        saveState(); render();
+      };
+    });
+
+    // ===== EXILE AMNESTY / RETURN =====
+    const btnAmn = document.getElementById('btnOppAmnesty');
+    if (btnAmn) btnAmn.onclick = () => {
+      ensureOppositionState();
+      if (state.opp.blackBudget < 1.5) { showToast(`Need ${state.currency}1.5B Black Budget.`); return; }
+      state.opp.exiled = false;
+      applyOppFx({ budget: -1.5, exposure: -35, street: 6 }, 'Amnesty Deal Negotiated — Returned from Exile');
+      logTimeline('Opposition', 'Returned from exile via diplomatic amnesty.');
+      saveState(); render(); showToast('Amnesty secured! Back inside the country.');
+    };
+    const btnRet = document.getElementById('btnOppReturn');
+    if (btnRet) btnRet.onclick = () => {
+      ensureOppositionState();
+      state.opp.exiled = false;
+      const win = (state.opp.streetPower || 0) >= 65;
+      if (win) {
+        applyOppFx({ street: 18, exposure: -15, pmApp: -8 }, 'TRIUMPHANT RETURN: Mass crowds shielded you at airport!');
+        state.headlines.unshift(`HISTORIC: ${state.leaderName || state.party} returns from exile amid massive crowds!`);
+      } else {
+        applyOppFx({ exposure: 15, street: 8 }, 'Risky Return: Detained briefly before bail release');
+        state.headlines.unshift(`RETURN: Opposition leader back home under tight police watch.`);
+      }
+      logTimeline('Opposition', win ? 'Dramatic triumphant return from exile.' : 'Returned from exile under heavy security.');
+      saveState(); render(); showToast(win ? 'Triumphant return! (+18% Street)' : 'Returned under heavy watch!');
+    };
 
     const btnOppDir = document.getElementById('btnOppDirectiveSend');
     if (btnOppDir) btnOppDir.onclick = () => {
