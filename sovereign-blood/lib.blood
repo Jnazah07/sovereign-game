@@ -158,6 +158,66 @@ pub fn election_result(loyal_mps: i32, total_seats: i32) -> i32 {
     }
 }
 
+/// War progress step (0..100): can drop to 0 on heavy counterattack (forcing War Defeat).
+@export("sovereign_war_step")
+pub fn war_step(progress: i32, def_bud: i32, is_nationalist: i32, rand_roll: i32, counter_roll: i32) -> i32 {
+    let def_bonus = if def_bud >= 12 { 5 } else { 0 }
+    let nat_bonus = if is_nationalist != 0 { 4 } else { 0 }
+    let gain = 14 + def_bonus + nat_bonus + rand_roll
+    clamp_i32(progress + gain - counter_roll, 0, 100)
+}
+
+/// Sector weekly revenue in hundredths of a billion (e.g. 125 = 1.25B).
+/// own_match: 1 if ownership matches ideology (+25%), else 0.
+@export("sovereign_sector_rev_hundredths")
+pub fn sector_rev_hundredths(level: i32, tax_pct: i32, own_match: i32) -> i32 {
+    let base = (level * 18 * tax_pct) / 2000
+    if own_match != 0 {
+        (base * 125) / 100
+    } else {
+        base
+    }
+}
+
+/// Controlled territory revenue in tenths of a billion.
+@export("sovereign_territory_rev_tenths")
+pub fn territory_rev_tenths(pop_tenths: i32, tax_pct: i32, avg_infra_pct: i32, unrest: i32) -> i32 {
+    let raw_drag = 100 - ((unrest * 70) / 100)
+    let unrest_drag = clamp_i32(raw_drag, 30, 100)
+    let num = pop_tenths * 11 * tax_pct * avg_infra_pct * unrest_drag
+    let res = num / 9000000
+    if res < 0 { 0 } else { res }
+}
+
+/// Controlled territory unrest drift (0..100).
+@export("sovereign_territory_unrest")
+pub fn territory_unrest(unrest: i32, tax_pct: i32, infra: i32, is_puppet: i32) -> i32 {
+    let tax_d = if tax_pct > 28 { 4 } else if tax_pct < 12 { -3 } else { 0 }
+    let inf_d = if infra < 40 { 2 } else { -1 }
+    let pup_d = if is_puppet != 0 { -1 } else { 1 }
+    clamp_i32(unrest + tax_d + inf_d + pup_d, 0, 100)
+}
+
+/// Recurring loan interest in hundredths of a billion (positive = income, negative = cost).
+@export("sovereign_loan_interest_hundredths")
+pub fn loan_interest_hundredths(amount_tenths: i32, is_given: i32) -> i32 {
+    if is_given != 0 {
+        (amount_tenths * 15) / 100
+    } else {
+        -((amount_tenths * 20) / 100)
+    }
+}
+
+/// Returns 1 if sovereign credit is frozen (debt >= 160% or treasury <= -25B), else 0.
+@export("sovereign_credit_frozen")
+pub fn credit_frozen(debt_pct_tenths: i32, treasury_tenths: i32) -> i32 {
+    if debt_pct_tenths >= 1600 || treasury_tenths <= -250 {
+        1
+    } else {
+        0
+    }
+}
+
 // ==================== UNIT TESTS ====================
 
 test "debt grade thresholds" {
@@ -209,3 +269,17 @@ test "turn simulation helpers" {
     assert election_result(140, 342) == 1
     assert election_result(100, 342) == 0
 }
+
+test "war, sectors, territories, and credit" {
+    assert war_step(20, 12, 1, 3, 5) == 41
+    assert war_step(5, 6, 0, 0, 30) == 0
+    assert sector_rev_hundredths(100, 20, 1) == 22
+    assert territory_rev_tenths(100, 20, 50, 0) == 12
+    assert territory_unrest(50, 30, 30, 0) == 57
+    assert loan_interest_hundredths(150, 0) == -30
+    assert loan_interest_hundredths(25, 1) == 3
+    assert credit_frozen(1600, 100) == 1
+    assert credit_frozen(800, -250) == 1
+    assert credit_frozen(800, 50) == 0
+}
+
