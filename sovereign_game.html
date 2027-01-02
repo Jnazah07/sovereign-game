@@ -4001,12 +4001,21 @@
         <div class="text-xs text-dim mb-2">Visa Policy: <strong class="text-gold">${esc(state.visaPolicy || 'Points-Based Skilled')}</strong></div>
         <div class="row wrap" style="gap:6px;">
           <button type="button" class="btn btn-sm btn-gold" id="btnOpenVisaDepts">🛂 Visas &amp; Immigration</button>
+          <button type="button" class="btn btn-sm btn-red" id="btnOpenUtilitiesCtrl">🛑 Internet / Power / Gas / Curfew</button>
           <button type="button" class="btn btn-sm" data-open-build="infrastructure">🛣 Construction</button>
           <button type="button" class="btn btn-sm" data-open-build="airports">✈ Airports</button>
           <button type="button" class="btn btn-sm" data-open-build="energy">⚡ Energy &amp; Grid</button>
           <button type="button" class="btn btn-sm" data-open-build="agriculture">🌾 Agriculture</button>
           <button type="button" class="btn btn-sm" data-open-build="business">🏢 Business &amp; SEZs</button>
           <button type="button" class="btn btn-sm" data-open-build="mining">⛏ Mining &amp; Minerals</button>
+        </div>
+        ${(ensureStrategicState(), state.restrictions.length) ? `
+          <div class="row wrap mt-2" style="gap:5px;">
+            ${state.restrictions.slice(0,4).map(r => `<span class="chip chip-red">🛑 ${esc(r.type)} (${esc(r.location)})</span>`).join('')}
+          </div>` : ''}
+        <div class="row mt-2" style="gap:6px;">
+          <input id="infraDirectiveInput" type="text" class="input" placeholder="Build infrastructure directive (e.g. metro rail, dam, fiber)…" />
+          <button type="button" class="btn btn-gold btn-sm" id="btnInfraDirectiveSend">Build</button>
         </div>
       </div>
 
@@ -4559,6 +4568,26 @@
         ${/opposition/i.test(state.role || '')
           ? `<div class="card-inset text-xs text-dim mt-2" style="text-align:center;">🔒 <strong>Opposition Mode:</strong> Ruling government controls the national budget. Win an election or No-Confidence Vote to enact budgets.</div>`
           : `<button type="button" class="btn btn-gold btn-sm btn-block mt-2" id="btnApplyBudget">Apply Edited Budget</button>`}
+      </div>
+
+      <div class="card" id="consumableTaxesCard">
+        <div class="card-label" style="align-items:center; flex-wrap:wrap; gap:6px;">
+          <span>Consumables &amp; Excise Taxes (${Object.keys(state.consumableTaxes || {}).length})</span>
+          <div class="row" style="gap:8px; align-items:center;">
+            <span class="badge badge-emerald" id="sinTaxRevBadge">Est. +${state.currency}${((Object.values(state.consumableTaxes || {}).reduce((a,b)=>a+Number(b),0)) * 0.025).toFixed(1)}B/turn</span>
+            ${/opposition/i.test(state.role || '') ? '' : `<button type="button" class="text-gold text-xs" style="font-weight:700;" id="btnAddTaxLine">+ Add Tax</button>`}
+          </div>
+        </div>
+        <div class="text-xs text-dim mb-2">Tax alcohol, cigarettes, drugs, fuel, luxury goods, gambling, or add your own consumable tax. Higher rates raise revenue but may trim approval.</div>
+        ${Object.entries(state.consumableTaxes || {}).map(([k, v], idx) => `
+          <div class="mb-2">
+            <div class="row-between text-xs">
+              <label for="cTax_${idx}">${esc(k)}</label>
+              <strong class="tabular text-gold" id="cTaxVal_${idx}">${v}%</strong>
+            </div>
+            <input type="range" id="cTax_${idx}" data-ctax-key="${esc(k)}" data-ctax-idx="${idx}" min="0" max="100" value="${v}" style="accent-color:#34d399; width:100%;" ${/opposition/i.test(state.role || '') ? 'disabled' : ''} />
+          </div>`).join('')}
+        ${/opposition/i.test(state.role || '') ? '' : `<button type="button" class="btn btn-gold btn-sm btn-block mt-2" id="btnApplyConsumableTaxes">Apply Excise Taxes</button>`}
       </div>
 
       <div class="card">
@@ -5557,6 +5586,18 @@
       state.election = { turnsLeft: 24, totalTurns: 24, campaignBoost: 0, lastResult: null };
     }
     if (typeof state.inquiryActive !== 'boolean') state.inquiryActive = false;
+    if (!Array.isArray(state.restrictions)) state.restrictions = [];
+    if (!state.consumableTaxes || typeof state.consumableTaxes !== 'object') {
+      state.consumableTaxes = {
+        'Alcohol': 25,
+        'Cigarettes & Tobacco': 35,
+        'Controlled Drugs / Pharma': 15,
+        'Fuel & Energy Excise': 18,
+        'Sugary Drinks & Fast Food': 10,
+        'Luxury & Imports': 22,
+        'Gambling & Betting': 30
+      };
+    }
     if (state.budget && state.budget.alloc) {
       const defaults = {
         'Education & Schools': 10,
@@ -5574,6 +5615,110 @@
         state.budget._pmExpanded = true;
       }
     }
+  }
+
+  function openEmergencyControlsModal() {
+    ensureStrategicState();
+    const measures = [
+      { id: 'internet', icon: '📵', label: 'Cut Internet / Telecom', fx: { tension: 7, approval: -4, growth: -0.4 }, note: 'Disrupts protests & comms · Rights backlash' },
+      { id: 'electric', icon: '💡', label: 'Cut Electricity Grid', fx: { tension: 8, approval: -5, growth: -0.6 }, note: 'Load-shedding / blackout order · High unrest' },
+      { id: 'gas', icon: '⛽', label: 'Cut Gas & Fuel Supply', fx: { tension: 9, approval: -5, inflation: 0.5 }, note: 'Rations heating & transport fuel' },
+      { id: 'lockdown', icon: '🔒', label: 'Impose Lockdown', fx: { tension: 6, approval: -3, growth: -0.7 }, note: 'Halts public movement & gatherings' },
+      { id: 'curfew', icon: '🌙', label: 'Impose Night Curfew', fx: { tension: 5, approval: -2, growth: -0.2 }, note: 'Restricts street movement after dark' }
+    ];
+    openActionDialog(
+      '🛑 Utilities, Lockdown & Curfew',
+      `<div class="two-grid mb-2" style="gap:6px;">
+         <div class="field"><label for="emScope">Scope</label>
+           <select id="emScope" class="select">
+             <option value="Country">Country (${esc(state.countryName)})</option>
+             <option value="Region">Region / Province</option>
+             <option value="City">Specific City</option>
+           </select>
+         </div>
+         <div class="field"><label for="emLoc">Target Area / City</label><input id="emLoc" class="input" value="${esc(state.countryName)}" placeholder="e.g. Capital / North Province" /></div>
+       </div>
+       <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px;">
+         ${measures.map(m => `
+           <button type="button" class="briefing-choice-card" data-em-act="${m.id}">
+             <div class="row-between"><strong style="font-size:12.5px;">${m.icon} ${esc(m.label)}</strong><span class="badge badge-red">Enact</span></div>
+             <div class="text-xs text-dim">${esc(m.note)}</div>
+           </button>`).join('')}
+       </div>
+       ${state.restrictions.length ? `
+         <div class="text-xs text-gold mb-1" style="font-weight:700;">Active Restrictions (Tap to Restore)</div>
+         <div class="row wrap mb-2" style="gap:5px;">
+           ${state.restrictions.map(r => `<button type="button" class="chip chip-emerald" data-em-restore="${r.id}" style="cursor:pointer;">✓ Restore ${esc(r.type)} (${esc(r.location)})</button>`).join('')}
+         </div>` : ''}
+       <div class="field"><label for="emCustomDir">Custom Utilities / Lockdown Directive</label>
+         <div class="row" style="gap:6px;">
+           <input id="emCustomDir" class="input" placeholder="e.g. Cut fiber in capital 48h, restore hospitals power…" />
+           <button type="button" class="btn btn-gold btn-sm" id="btnEmCustomSend">Send</button>
+         </div>
+       </div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Close</button>`,
+      (dlg) => {
+        document.getElementById('emScope').onchange = (e) => {
+          const inp = document.getElementById('emLoc');
+          if (!inp) return;
+          if (e.target.value === 'Country') inp.value = state.countryName;
+          else if (e.target.value === 'Region') inp.value = `${state.countryName} Capital Region`;
+          else inp.value = (COUNTRIES[state.countryKey]?.capital || 'Capital City');
+        };
+        dlg.querySelectorAll('[data-em-act]').forEach(btn => {
+          btn.onclick = () => {
+            const m = measures.find(x => x.id === btn.dataset.emAct);
+            const scope = document.getElementById('emScope').value;
+            const loc = document.getElementById('emLoc').value.trim() || state.countryName;
+            state.restrictions.unshift({ id: 'rst_' + Date.now(), type: m.id, label: m.label, scope, location: loc, turn: state.turn });
+            const rg = (state.groups || []).find(g => g.id === 'rights');
+            if (rg) rg.sat = clamp(rg.sat - 8, 5, 100);
+            applyFx(m.fx, `${m.label} (${scope}: ${loc})`);
+            state.headlines.unshift(`EMERGENCY ORDER: ${m.label} enacted across ${loc} (${scope}).`);
+            saveState(); dlg.close(); render(); showToast(`${m.label} in ${loc}`);
+          };
+        });
+        dlg.querySelectorAll('[data-em-restore]').forEach(btn => {
+          btn.onclick = () => {
+            const id = btn.dataset.emRestore;
+            const r = state.restrictions.find(x => x.id === id);
+            state.restrictions = state.restrictions.filter(x => x.id !== id);
+            if (r) {
+              applyFx({ approval: 2, tension: -4 }, `Restored: ${r.label} (${r.location})`);
+              state.headlines.unshift(`NORMALCY: ${r.type.toUpperCase()} service/movement restored in ${r.location}.`);
+            }
+            saveState(); dlg.close(); render(); showToast('Restriction lifted');
+          };
+        });
+        document.getElementById('btnEmCustomSend').onclick = () => {
+          const txt = document.getElementById('emCustomDir').value.trim();
+          const scope = document.getElementById('emScope').value;
+          const loc = document.getElementById('emLoc').value.trim() || state.countryName;
+          if (!txt) return;
+          dlg.close(); currentView = 'chat'; render();
+          executeDirective(`EMERGENCY / UTILITIES DIRECTIVE (${scope}: ${loc}): ${txt}`);
+        };
+      }
+    );
+  }
+
+  function openAddTaxLineModal() {
+    ensureStrategicState();
+    openActionDialog(
+      '+ Add Consumable / Excise Tax',
+      `<div class="field"><label for="newTaxName">Consumable / Product Name</label><input id="newTaxName" class="input" placeholder="e.g. Vapes / Plastic Bags / Crypto Gains / Soda" /></div>
+       <div class="field"><label for="newTaxPct">Starting Tax Rate (%)</label><input id="newTaxPct" class="input" type="number" min="0" max="100" value="15" /></div>`,
+      `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Cancel</button><button type="button" class="btn btn-gold btn-sm" id="btnConfirmTaxLine">Add Tax</button>`,
+      (dlg) => {
+        document.getElementById('btnConfirmTaxLine').onclick = () => {
+          const name = document.getElementById('newTaxName').value.trim();
+          const pct = clamp(Number(document.getElementById('newTaxPct').value) || 0, 0, 100);
+          if (!name) return;
+          state.consumableTaxes[name] = pct;
+          saveState(); dlg.close(); render(); showToast(`Added tax on ${name} (${pct}%)`);
+        };
+      }
+    );
   }
 
   const DIRECTIVE_LAW_PRESETS = [
@@ -7415,6 +7560,43 @@
       const tot = Object.values(state.budget.alloc).reduce((a, b) => a + Number(b), 0);
       applyFx({ approval: state.budget.taxRate > 42 ? -2 : state.budget.taxRate < 30 ? 2 : 0 }, `Budget Updated (Tax ${state.budget.taxRate}%, Alloc ${tot}%)`);
       saveState(); render(); showToast(`Budget saved (${tot}% allocated) — holds next turns`);
+    };
+
+    const btnUtil = document.getElementById('btnOpenUtilitiesCtrl');
+    if (btnUtil) btnUtil.onclick = openEmergencyControlsModal;
+    const btnInfDir = document.getElementById('btnInfraDirectiveSend');
+    if (btnInfDir) btnInfDir.onclick = () => {
+      const inp = document.getElementById('infraDirectiveInput');
+      const txt = inp ? inp.value.trim() : '';
+      if (!txt) return;
+      currentView = 'chat';
+      render();
+      executeDirective(`INFRASTRUCTURE BUILD DIRECTIVE (${state.countryName}): ${txt}`);
+    };
+    document.querySelectorAll('[data-ctax-key]').forEach(sl => {
+      sl.oninput = e => {
+        ensureStrategicState();
+        const key = sl.dataset.ctaxKey;
+        const idx = sl.dataset.ctaxIdx;
+        const val = Number(e.target.value);
+        state.consumableTaxes[key] = val;
+        const valEl = document.getElementById(`cTaxVal_${idx}`);
+        if (valEl) valEl.textContent = `${val}%`;
+        const rev = (Object.values(state.consumableTaxes).reduce((a,b)=>a+Number(b),0) * 0.025).toFixed(1);
+        const badge = document.getElementById('sinTaxRevBadge');
+        if (badge) badge.textContent = `Est. +${state.currency}${rev}B/turn`;
+      };
+    });
+    const btnAddTax = document.getElementById('btnAddTaxLine');
+    if (btnAddTax) btnAddTax.onclick = openAddTaxLineModal;
+    const btnApplySin = document.getElementById('btnApplyConsumableTaxes');
+    if (btnApplySin) btnApplySin.onclick = () => {
+      ensureStrategicState();
+      const totalPct = Object.values(state.consumableTaxes).reduce((a,b)=>a+Number(b),0);
+      const rev = Number((totalPct * 0.025).toFixed(1));
+      const appDelta = totalPct > 240 ? -2 : totalPct > 180 ? -1 : 0;
+      applyFx({ treasury: rev, approval: appDelta }, `Excise Taxes Updated (+${state.currency}${rev}B est. revenue)`);
+      saveState(); render(); showToast(`Excise taxes applied (+${state.currency}${rev}B)`);
     };
 
     document.querySelectorAll('[data-bill-id]').forEach(b => {
