@@ -4415,6 +4415,79 @@
     `;
   }
 
+  const COUNTRY_PARLIAMENTS = {
+    UK: { name: 'Parliament of the United Kingdom', chambers: 'House of Commons (650) & House of Lords', note: 'Westminster Palace · Speaker oversees debates' },
+    US: { name: 'United States Congress', chambers: 'House of Representatives (435) & Senate (100)', note: 'Capitol Hill · Bicameral approval required' },
+    PK: { name: 'Majlis-e-Shoora (Parliament)', chambers: 'National Assembly (336) & Senate (96)', note: 'Parliament House, Islamabad · 18th Amend. devolution' },
+    IN: { name: 'Sansad (Parliament of India)', chambers: 'Lok Sabha (543) & Rajya Sabha (245)', note: 'New Delhi · Money bills originate in Lok Sabha' },
+    IR: { name: 'Islamic Consultative Assembly (Majlis)', chambers: 'Majlis (290) · Vetted by Guardian Council', note: 'Tehran · Supervises executive & budget' },
+    RU: { name: 'Federal Assembly of Russia', chambers: 'State Duma (450) & Federation Council (178)', note: 'Moscow · Constitutional laws require 2/3' },
+    CN: { name: "National People's Congress (NPC)", chambers: 'NPC Plenary (2,977) & Standing Committee', note: 'Great Hall of the People, Beijing' },
+    JP: { name: 'National Diet of Japan', chambers: 'House of Representatives (465) & Councillors (248)', note: 'Nagatacho, Tokyo · Lower house picks PM' },
+    FR: { name: 'French Parliament', chambers: 'National Assembly (577) & Senate (348)', note: 'Palais Bourbon · Article 49.3 executive tool' },
+    DE: { name: 'Bundestag & Bundesrat', chambers: 'Bundestag (630) & Bundesrat (69)', note: 'Reichstag, Berlin · Constructive No-Confidence' },
+    TR: { name: 'Grand National Assembly (TBMM)', chambers: 'Unicameral Assembly (600)', note: 'Ankara · Oversees decrees & treaties' },
+    IL: { name: 'The Knesset', chambers: 'Unicameral Knesset (120)', note: 'Jerusalem · Coalition majority of 61 seats' },
+    PS: { name: 'Palestinian Legislative Council (PLC)', chambers: 'Legislative Council (132)', note: 'Ramallah · National unity governance' },
+    SA: { name: 'Consultative Assembly (Majlis al-Shura)', chambers: 'Shura Council (150)', note: 'Riyadh · Advises Royal Court on laws' },
+    EG: { name: 'Parliament of Egypt', chambers: 'House of Representatives (596) & Senate (300)', note: 'Cairo · Bicameral statutory review' },
+    UA: { name: 'Verkhovna Rada', chambers: 'Unicameral Parliament (450)', note: 'Kyiv · Wartime decree powers apply' },
+    KR: { name: 'National Assembly of South Korea', chambers: 'Unicameral Assembly (300)', note: 'Yeouido, Seoul · Impeachment review power' },
+    KP: { name: "Supreme People's Assembly", chambers: 'Unicameral Assembly (687)', note: 'Mansudae Hall, Pyongyang' },
+    ID: { name: "People's Representative Council (DPR)", chambers: 'DPR (580) & DPD (152)', note: 'Jakarta · Regional representation' },
+    MY: { name: 'Parliament of Malaysia', chambers: 'Dewan Rakyat (222) & Dewan Negara (70)', note: 'Kuala Lumpur · Confidence of lower house' },
+    SG: { name: 'Parliament of Singapore', chambers: 'Unicameral Parliament (93+)', note: 'Singapore · Strict anti-graft mandate' },
+    CA: { name: 'Parliament of Canada', chambers: 'House of Commons (338) & Senate (105)', note: 'Parliament Hill, Ottawa' },
+    AU: { name: 'Parliament of Australia', chambers: 'House of Representatives (151) & Senate (76)', note: 'Canberra · Senate checks money bills' },
+    NZ: { name: 'New Zealand Parliament', chambers: 'House of Representatives (120+)', note: 'The Beehive, Wellington · MMP system' },
+    IT: { name: 'Italian Parliament', chambers: 'Chamber of Deputies (400) & Senate (200)', note: 'Rome · Equal bicameralism' },
+    AR: { name: 'National Congress of Argentina', chambers: 'Chamber of Deputies (257) & Senate (72)', note: 'Buenos Aires · DNU decree review' },
+    BR: { name: 'National Congress of Brazil', chambers: 'Chamber of Deputies (513) & Senate (81)', note: 'Brasília · Multi-party coalition bills' },
+    CL: { name: 'National Congress of Chile', chambers: 'Chamber of Deputies (155) & Senate (50)', note: 'Valparaíso · Fiscal rule oversight' },
+    VE: { name: 'National Assembly of Venezuela', chambers: 'Unicameral Assembly (277)', note: 'Caracas · Federal executive laws' },
+    CO: { name: 'Congress of Colombia', chambers: 'Chamber (188) & Senate (108)', note: 'Bogotá · Constitutional Court checks' },
+    ZA: { name: 'Parliament of South Africa', chambers: 'National Assembly (400) & NCOP (90)', note: 'Cape Town · Provincial veto on bills' },
+    NG: { name: 'National Assembly of Nigeria', chambers: 'House (360) & Senate (109)', note: 'Abuja · Federal character quotas' },
+    AF: { name: 'National Shura / Jirga', chambers: 'Council of Elders & Delegates', note: 'Kabul · Executive decree governance' },
+    PA: { name: 'National Assembly of Panama', chambers: 'Unicameral Assembly (71)', note: 'Panama City · Canal revenues oversight' },
+    MA: { name: 'Parliament of Morocco', chambers: 'House of Representatives (395) & Councillors (120)', note: 'Rabat · Royal & parliamentary review' },
+    GR: { name: 'Hellenic Parliament', chambers: 'Unicameral Parliament (300)', note: 'Syntagma Square, Athens' },
+    KZ: { name: 'Parliament of Kazakhstan', chambers: 'Mazhilis (98) & Senate (50)', note: 'Astana · Bicameral legislative review' },
+    BY: { name: 'National Assembly of Belarus', chambers: 'House of Representatives (110) & Council (64)', note: 'Minsk · Union State coordination' },
+    UZ: { name: 'Oliy Majlis', chambers: 'Legislative Chamber (150) & Senate (100)', note: 'Tashkent · Reform & budget review' },
+    GE: { name: 'Parliament of Georgia', chambers: 'Unicameral Parliament (150)', note: 'Tbilisi · Proportional coalition seats' },
+    AZ: { name: 'Milli Majlis', chambers: 'Unicameral Assembly (125)', note: 'Baku · Energy & transit legislation' },
+    AM: { name: 'National Assembly of Armenia', chambers: 'Unicameral Assembly (107)', note: 'Yerevan · Parliamentary cabinet' },
+    USSR_EX: { name: 'Inter-Parliamentary Assembly', chambers: 'Supreme Council Chamber', note: 'Post-Soviet Bloc Council' }
+  };
+
+  function renderAssemblyCard() {
+    const p = COUNTRY_PARLIAMENTS[state.countryKey] || { name: `${state.countryName} National Assembly`, chambers: `Parliament (${state.stats.totalSeats} seats)`, note: state.hq };
+    const loyal = state.stats.loyalMPs;
+    const total = Math.max(1, state.stats.totalSeats);
+    const opp = Math.max(0, total - loyal);
+    const loyalPct = Math.round((loyal / total) * 100);
+    const needSeats = Math.ceil(total * (state.governance?.passThreshold ?? 0.5));
+    const hasMaj = loyal >= needSeats;
+    return `
+      <div class="card card-gold" id="assemblyCard">
+        <div class="card-label">
+          <span>🏛 ${esc(p.name)}</span>
+          <span class="badge ${hasMaj?'badge-emerald':'badge-red'}">${hasMaj?'Majority':'Hung / Minority'}</span>
+        </div>
+        <div class="text-xs text-dim mb-2">${esc(p.chambers)} · ${esc(p.note)}</div>
+        <div style="display:flex; height:11px; border-radius:99px; overflow:hidden; background:#1f2937; margin-bottom:6px;">
+          <div style="width:${loyalPct}%; background:linear-gradient(90deg,#10b981,#34d399);"></div>
+          <div style="flex:1; background:linear-gradient(90deg,#b91c1c,#ef4444);"></div>
+        </div>
+        <div class="row-between text-xs">
+          <span class="text-emerald"><strong>Gov / Loyal:</strong> ${loyal} (${loyalPct}%)</span>
+          <span class="text-dim">Quorum: <strong>${needSeats}</strong></span>
+          <span class="text-red"><strong>Opposition:</strong> ${opp}</span>
+        </div>
+      </div>`;
+  }
+
   function renderBills() {
     ensureStrategicState();
     const gov = state.governance || {
@@ -4441,6 +4514,7 @@
           <div class="section-sub">${esc(state.countryName)} · ${allocEntries.length} Budget Lines · ${state.budget.held ? 'Held' : 'Modified'}</div>
         </div>
       </div>
+      ${renderAssemblyCard()}
 
       <div class="card card-gold">
         <div class="card-label">
@@ -4769,6 +4843,8 @@
         </div>
       </div>
 
+      ${renderAssemblyCard()}
+
       <div class="card card-red" id="oppositionCommandCard">
         <div class="card-label">
           <span>⚖ Shadow Cabinet &amp; Direct Action</span>
@@ -4786,6 +4862,22 @@
         <div class="row" style="gap:6px;">
           <input id="oppDirectiveInput" type="text" class="input" placeholder="Opposition directive (e.g. boycott budget, rally capital)…" />
           <button type="button" class="btn btn-gold btn-sm" id="btnOppDirectiveSend">Send</button>
+        </div>
+      </div>
+
+      <div class="card" id="oppPmOptionsCard">
+        <div class="card-label">
+          <span>👑 PM / Executive Options</span>
+          <span class="badge badge-cyan">Full Access</span>
+        </div>
+        <div class="text-xs text-dim mb-2">Even from Opposition, you can inspect and exercise parliamentary &amp; executive options across the state:</div>
+        <div class="two-grid mb-2" style="gap:6px;">
+          <button type="button" class="btn btn-sm" data-jump="bills">⚖ Bills &amp; Directive Law</button>
+          <button type="button" class="btn btn-sm" data-jump="cabinet">👥 Cabinet &amp; Whip</button>
+          <button type="button" class="btn btn-sm" data-jump="depts">🏛 Ministries &amp; Budget</button>
+          <button type="button" class="btn btn-sm" data-jump="intel">🕶 Intel &amp; Military</button>
+          <button type="button" class="btn btn-sm" data-jump="world">🌍 World &amp; Treaties</button>
+          <button type="button" class="btn btn-sm btn-gold" id="btnClaimPmOffice">👑 Take PM Office</button>
         </div>
       </div>
 
@@ -7257,6 +7349,12 @@
       currentView = 'chat';
       render();
       executeDirective(`OPPOSITION LEADER DIRECTIVE (${state.countryName}, ${state.party}): ${txt}`);
+    };
+    const btnClaimPm = document.getElementById('btnClaimPmOffice');
+    if (btnClaimPm) btnClaimPm.onclick = () => {
+      state.role = 'Head of Government';
+      state.headlines.unshift(`POWER SHIFT: ${state.leaderName || state.party} takes office as Head of Government in ${state.countryName}!`);
+      saveState(); currentView = 'home'; render(); showToast('Now serving as Head of Government!');
     };
 
     // R&D New Research button
