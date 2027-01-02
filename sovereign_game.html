@@ -1333,6 +1333,17 @@
     0% { width: 0%; }
     100% { width: 100%; }
   }
+  .info-dot-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 19px; height: 19px; border-radius: 999px;
+    border: 1px solid rgba(212,175,99,0.5); background: rgba(212,175,99,0.12);
+    color: var(--gold-bright, #f3d79b); font-size: 11px; font-weight: 800; line-height: 1;
+    cursor: pointer; flex-shrink: 0; vertical-align: middle; margin-left: 4px; padding: 0;
+  }
+  .info-dot-btn:hover { background: rgba(212,175,99,0.28); }
+  .impact-line { font-size: 10.5px; color: #9ca3af; line-height: 1.35; margin-top: 2px; }
+  .impact-line.up { color: #6ee7b7; }
+  .impact-line.down { color: #fca5a5; }
 </style>
 </head>
 <body>
@@ -4104,6 +4115,91 @@
     `;
   }
 
+  function getBudgetInfo(name = '') {
+    const k = String(name).toLowerCase();
+    if (/health|nhs|medic|hospital/.test(k)) return { does: 'Funds public hospitals, doctors, nurses, medicines, and emergency care.', raise: '+Approval, +Worker health & productivity, lowers death/crisis risk.', cut: 'Saves Treasury fast, but causes long wait times, nurse strikes, and steep Approval drops.', risk: 'Healthcare strikes, pandemic vulnerability, and media scandal.', who: 'Health unions, families, elderly voters, opposition.' };
+    if (/defen|military|army|security|armed/.test(k)) return { does: 'Funds armed forces pay, equipment, air/naval defense, and readiness.', raise: '+Military loyalty, stronger deterrence, lowers coup/invasion risk.', cut: 'Frees cash for welfare, but weakens borders and angers top brass.', risk: 'Coup grievance, border incursions, alliance criticism.', who: 'Veterans & Security Lobby, Generals, Defense Ministry.' };
+    if (/intel|cyber/.test(k)) return { does: 'Funds spy agencies, SIGINT, counter-terrorism, and cyber defense.', raise: 'Improves covert success, detects plots/leaks early, defends grids.', cut: 'Blinds early warning systems and raises cyberattack / assassination risk.', risk: 'Terrorist attacks, blackouts, foreign espionage breaches.', who: 'Intelligence chiefs, Interior Ministry, foreign allies.' };
+    if (/higher ed|universit/.test(k)) return { does: 'Funds universities, research labs, student loans, and scholarships.', raise: '+Long-term growth, +Youth approval, stronger innovation & space/tech races.', cut: 'Saves medium-term cash, triggers campus protests and brain drain.', risk: 'Student protests, falling R&D competitiveness.', who: 'Students & Youth Movement, researchers, employers.' };
+    if (/educat|school/.test(k)) return { does: 'Funds primary & secondary schools, teacher salaries, and textbooks.', raise: '+Approval over time, better workforce skills & social mobility.', cut: 'Lowers immediate deficit, sparks teacher strikes and voter anger.', risk: 'Parent backlash, falling literacy, long-term growth drag.', who: 'Unions, Students, parents, local councils.' };
+    if (/rail|transit/.test(k)) return { does: 'Funds commuter rail, metro lines, buses, and freight corridors.', raise: '+Productivity, lower traffic & emissions, +Union approval.', cut: 'Causes delays, cancellations, strikes, and higher commuter costs.', risk: 'Rail strikes, supply-chain bottlenecks.', who: 'Unions, Environment Group, urban voters.' };
+    if (/infra|transport|road|port|airport/.test(k)) return { does: 'Funds highways, bridges, ports, airports, and major construction.', raise: '+GDP growth, +Jobs, boosts investor confidence & trade capacity.', cut: 'Immediate Treasury savings, but slows growth and hurts logistics.', risk: 'Supply bottlenecks, infrastructure collapse, regional unrest.', who: 'Economy & Business Group, construction unions.' };
+    if (/energy|power|grid|fuel/.test(k)) return { does: 'Funds power stations, electricity grids, gas pipelines, and subsidies.', raise: 'Prevents blackouts, lowers inflation & industrial energy costs.', cut: 'Triggers load-shedding, factory shutdowns, and street riots.', risk: 'Blackouts, inflation spike, Energy Lobby revolt.', who: 'Energy & Industrial Lobby, businesses, households.' };
+    if (/agri|food|farm/.test(k)) return { does: 'Funds crop subsidies, irrigation, fertilizers, and food security.', raise: 'Lowers food inflation, +Farmer approval, boosts Agriculture Race.', cut: 'Food prices jump, farmers block roads, rural seat losses.', risk: 'Food shortages, inflation surge, farmer protests.', who: 'Farmers & Agriculture Group, rural MPs.' };
+    if (/court|prison|legal/.test(k)) return { does: 'Funds judges, courts, legal aid, and prison facilities.', raise: 'Faster trials, lower corruption/sleaze, stronger rule of law.', cut: 'Overcrowded prisons, stalled justice, rising sleaze & riots.', risk: 'Prison riots, court backlogs, Rights Group backlash.', who: 'Human Rights Group, judiciary, Justice Ministry.' };
+    if (/polic|justice|law|interior/.test(k)) return { does: 'Funds police officers, patrol units, domestic order, and investigations.', raise: 'Lowers crime & unrest, strengthens emergency/curfew enforcement.', cut: 'Rising crime, weaker riot control, higher public fear.', risk: 'Street chaos, declining security ratings, police morale drop.', who: 'Citizens, Interior Ministry, businesses.' };
+    if (/environ|climate|green/.test(k)) return { does: 'Funds renewables, flood defenses, emissions cuts, and clean air.', raise: '+Climate & youth approval, lowers disaster costs, +ESG investment.', cut: 'Short-term savings, triggers climate protests and sanctions/tariffs.', risk: 'Extreme weather damage, international criticism.', who: 'Environment & Climate Group, Students, EU/UN.' };
+    if (/housing|urban/.test(k)) return { does: 'Funds public housing, urban renewal, mortgages, and city services.', raise: '+Approval among young/working voters, lowers rent inflation.', cut: 'Worsens housing shortage, homelessness, and urban protests.', risk: 'Rent riots, declining poll share in cities.', who: 'Students & Youth, cities, local councils.' };
+    if (/welfare|pension|social|child|family/.test(k)) return { does: 'Funds pensions, unemployment benefits, disability & family support.', raise: 'Big +Approval, cushions inflation, cuts poverty & protest risk.', cut: 'Fastest deficit savings, but triggers mass backlash & unrest.', risk: 'General strikes, seniors revolt, collapse in poll share.', who: 'Unions, families, pensioners, opposition.' };
+    if (/digital|ai|telecom|tech/.test(k)) return { does: 'Funds broadband, 5G/fiber, national AI compute, and e-government.', raise: '+Growth, +Production/Tech race edge, stronger cyber resilience.', cut: 'Falls behind rival tech powers, slower business productivity.', risk: 'Digital divide, slower modernization, cyber lag.', who: 'Economy & Business Group, tech sector.' };
+    if (/science|r&d|research/.test(k)) return { does: 'Funds public R&D grants, space/biotech/defense labs, and innovation.', raise: 'Boosts Space, Arms & Production Races and long-term GDP.', cut: 'Saves minor cash now, stalls high-tech competitiveness.', risk: 'Brain drain, falling behind rival nations in races.', who: 'Universities, industry, Defense.' };
+    if (/border|immigra/.test(k)) return { does: 'Funds customs, visas, coast guard, and border enforcement.', raise: 'Stronger border control, curbs smuggling & illegal crossings.', cut: 'Longer port/visa queues, smuggling surge, security backlash.', risk: 'Border crises, political attacks from opposition/press.', who: 'Security Lobby, business importers, voters.' };
+    if (/business|industry|trade|smes/.test(k)) return { does: 'Funds business loans, manufacturing grants, and export promotion.', raise: '+GDP growth, +Jobs, boosts investor confidence & Production Race.', cut: 'Smaller firms close, unemployment ticks up, investor flight.', risk: 'Recession pressure, falling tax base.', who: 'Economy & Business Group, exporters.' };
+    if (/debt|reserve|interest/.test(k)) return { does: 'Pays sovereign debt interest and strengthens national FX reserves.', raise: '+Debt Rating, lower borrowing rates, protects currency & inflation.', cut: 'Risks credit downgrade, IMF pressure, and bond market panic.', risk: 'Currency crash, sovereign default crisis.', who: 'Bond markets, IMF, Treasury, rating agencies.' };
+    if (/local|council|region/.test(k)) return { does: 'Funds municipal roads, waste, libraries, and regional governments.', raise: '+Regional approval, holds provincial coalition seats steady.', cut: 'Local service failures, angry mayors, backbench MP rebellions.', risk: 'Coalition loss in regional strongholds.', who: 'Local mayors, regional MPs, voters.' };
+    if (/disaster|emergency|relief/.test(k)) return { does: 'Funds flood/quake response, stockpiles, and emergency services.', raise: 'Reduces damage & Approval hit during Black Swan shocks.', cut: 'Exposes the state to chaotic crisis response and scandals.', risk: 'Severe Approval plunge during natural disasters.', who: 'Citizens, media, emergency responders.' };
+    if (/tourism|art|culture|sport|youth/.test(k)) return { does: 'Funds heritage, tourism marketing, public arts, and youth sports.', raise: '+Soft power, +Tourism revenue, +Youth morale & Approval.', cut: 'Saves small sums quickly, hurts soft power & local jobs.', risk: 'Lower tourism revenue, youth disengagement.', who: 'Students & Youth, hospitality sector, press.' };
+    if (/foreign aid|diplomacy/.test(k)) return { does: 'Funds embassies, soft power, foreign grants, and alliance dues.', raise: '+Leader relations, +Alliance cohesion, greater UN/diplomatic leverage.', cut: 'Domestic hawks cheer savings, but allies cool & influence drops.', risk: 'Loss of diplomatic leverage and trade goodwill.', who: 'World leaders, UN/NATO/EU, Foreign Ministry.' };
+    return { does: `Funds "${name}" operations and linked ministry priorities.`, raise: '+Service capacity, +Stakeholder approval; costs more Treasury reserve.', cut: 'Saves Treasury cash, but risks service shortfalls & backlash.', risk: 'Potential protests, efficiency drops, or scandal if underfunded.', who: 'Relevant ministry, voters, and interest groups.' };
+  }
+
+  function getExciseTaxInfo(name = '') {
+    const k = String(name).toLowerCase();
+    if (/alcohol/.test(k)) return { does: 'Tax on beer, wine, and spirits sold domestically.', raise: '+Treasury revenue, lowers public health load, may slightly trim Approval.', cut: '+Hospitality & voter approval, lower tax revenue.', risk: 'Too high (>65%): black-market smuggling & pub closures.', who: 'Hospitality businesses, consumers, health lobby.' };
+    if (/cig|tobacco/.test(k)) return { does: 'Sin tax on cigarettes, vaping, and tobacco products.', raise: '+Steady Treasury revenue & better long-term health.', cut: 'Popular with smokers, cuts tax income.', risk: 'Too high (>70%): illicit tobacco trade.', who: 'Consumers, retailers, health groups.' };
+    if (/drug|pharma/.test(k)) return { does: 'Excise/regulation duty on controlled drugs and pharmaceuticals.', raise: '+Revenue & tighter control; risks raising medicine costs.', cut: 'Cheaper medicines (+Approval), lower revenue.', risk: 'Patient backlash if life-saving drug prices rise.', who: 'Patients, Rights Group, pharmacies.' };
+    if (/fuel|energy/.test(k)) return { does: 'Duty on petrol, diesel, and commercial energy fuels.', raise: '+Big Treasury boost & greener incentives, but raises Inflation.', cut: 'Cuts inflation & boosts Growth/Approval, large revenue drop.', risk: 'Farmer/trucker blockades and inflation spike.', who: 'Farmers, Unions, Energy Lobby, commuters.' };
+    if (/sugar|fast food/.test(k)) return { does: 'Health levy on sugary drinks and ultra-processed food.', raise: '+Revenue, reduces future health pressure.', cut: '+Consumer & food-industry approval.', risk: 'Cost-of-living backlash from working families.', who: 'Families, food retailers, health groups.' };
+    if (/luxury|import/.test(k)) return { does: 'Tariff/excise on high-end imports, jewelry, and luxury vehicles.', raise: '+Revenue with low middle-class backlash; can annoy trade partners.', cut: '+Trade relations & business confidence, less revenue.', risk: 'Retaliatory tariffs from rival nations.', who: 'Economy & Business Group, trade partners.' };
+    if (/gambl|betting/.test(k)) return { does: 'Tax on casinos, sports betting, and online wagering.', raise: '+Revenue & curbs problem gambling.', cut: 'Boosts gaming sector & jobs, less revenue.', risk: 'Offshore unregulated betting apps grow.', who: 'Media, gaming industry, social groups.' };
+    return { does: `Excise/consumption tax on "${name}".`, raise: '+Treasury revenue per turn; may lower Approval & raise Inflation.', cut: '+Approval & consumer spending; reduces tax income.', risk: 'Very high rates trigger smuggling or consumer protests.', who: 'Consumers, businesses, Treasury.' };
+  }
+
+  function getDeptInfo(d) {
+    if (!d) return getBudgetInfo('');
+    const base = getBudgetInfo(`${d.name} ${d.brief || ''}`);
+    return {
+      does: `${d.name} (led by ${d.minister || 'VACANT'}) handles executive briefings, budgets, and policy execution. ${base.does}`,
+      raise: `Higher competence & funding: ${base.raise}`,
+      cut: `Neglecting or leaving VACANT: ${base.cut}`,
+      risk: `If minister loyalty drops below 50%, risk leaks/resignation. ${base.risk}`,
+      who: `${d.minister || 'VACANT'} · ${base.who}`
+    };
+  }
+
+  function formatBudgetDelta(key, val) {
+    const base = state?.budget?._baselineAlloc?.[key];
+    const diff = base !== undefined ? val - Number(base) : 0;
+    const info = getBudgetInfo(key);
+    if (diff > 0) return { cls: 'up', text: `▲ +${diff}% vs applied: ${info.raise}` };
+    if (diff < 0) return { cls: 'down', text: `▼ ${diff}% vs applied: ${info.cut}` };
+    return { cls: '', text: `Steady (${val}%) · Raise: ${info.raise.split('.')[0]} · Cut: ${info.cut.split('.')[0]}` };
+  }
+
+  function formatTaxDelta(key, val) {
+    const base = state?._baselineConsumableTaxes?.[key];
+    const diff = base !== undefined ? val - Number(base) : 0;
+    const info = getExciseTaxInfo(key);
+    if (diff > 0) return { cls: 'up', text: `▲ +${diff}% vs applied: +Revenue · Risk: ${info.risk}` };
+    if (diff < 0) return { cls: 'down', text: `▼ ${diff}% vs applied: -Revenue · ${info.cut}` };
+    return { cls: '', text: `Steady (${val}%) · ${info.does}` };
+  }
+
+  function openInfoModal(title, info) {
+    openActionDialog(
+      `ⓘ ${title}`,
+      `<div style="display:flex; flex-direction:column; gap:8px;">
+         <div class="card-inset"><div class="text-xs text-gold" style="font-weight:700; margin-bottom:2px;">WHAT IT DOES</div><div class="text-xs" style="color:#e5e7eb; line-height:1.45;">${esc(info.does)}</div></div>
+         <div class="card-inset" style="border-color:rgba(52,211,153,0.4);"><div class="text-xs text-emerald" style="font-weight:700; margin-bottom:2px;">▲ IF RAISED / FUNDED</div><div class="text-xs" style="color:#d1fae5; line-height:1.45;">${esc(info.raise)}</div></div>
+         <div class="card-inset" style="border-color:rgba(248,113,113,0.4);"><div class="text-xs text-red" style="font-weight:700; margin-bottom:2px;">▼ IF CUT / NEGLECTED</div><div class="text-xs" style="color:#fee2e2; line-height:1.45;">${esc(info.cut)}</div></div>
+         <div class="card-inset" style="border-color:rgba(245,158,11,0.4);"><div class="text-xs" style="color:#fbbf24; font-weight:700; margin-bottom:2px;">⚠ WHAT COULD HAPPEN</div><div class="text-xs" style="color:#fef3c7; line-height:1.45;">${esc(info.risk)}</div></div>
+         <div class="text-xs text-dim"><strong>Who notices:</strong> ${esc(info.who)}</div>
+       </div>`,
+      `<button type="button" class="btn btn-gold btn-sm" data-close-dlg="dlgAction">Got It</button>`,
+      () => {}
+    );
+  }
+
   function featureDirectiveBox(key, placeholder, context, btnLabel = 'Send', forceDeptId = '') {
     return `
       <div class="card-inset mt-2" style="padding:7px 8px;">
@@ -4135,7 +4231,7 @@
         ${o.shadowMinisters.map((sm, idx) => `
           <div class="card">
             <div class="card-label">
-              <span>${esc(sm.ministry)}</span>
+              <span>${esc(sm.ministry)} <button type="button" class="info-dot-btn" data-info-sm="${idx}" aria-label="Info about Shadow ${esc(sm.ministry)}" title="What this shadow ministry does">i</button></span>
               <span class="badge ${sm.vuln >= 65 ? 'badge-red' : 'badge-gold'}">Vuln ${sm.vuln}%</span>
             </div>
             <div class="text-xs text-dim mb-1">Target: <strong>${esc(sm.rival)}</strong> · Flashpoint: ${esc(sm.issue)}</div>
@@ -4211,6 +4307,7 @@
               <div class="dept-title-wrap">
                 <span class="dept-icon" aria-hidden="true">${d.icon || '🏛'}</span>
                 <span class="dept-name">${esc(d.name)}</span>
+                <button type="button" class="info-dot-btn" data-info-dept="${esc(d.id)}" aria-label="Info about ${esc(d.name)}" title="What this department does">i</button>
                 ${d.custom ? '<span class="badge badge-dim">CUSTOM</span>' : ''}
               </div>
               <div class="row" style="gap:6px;">
@@ -4847,14 +4944,18 @@
             <button type="button" class="text-emerald text-xs" style="font-weight:700;" id="btnAddBudgetLine">+ Add Line</button>
           </div>
         </div>
-        ${allocEntries.map(([k,v], idx) => `
+        ${allocEntries.map(([k,v], idx) => {
+          const d = formatBudgetDelta(k, Number(v));
+          return `
           <div class="mb-2">
             <div class="row-between text-xs">
-              <label for="bAlloc_${idx}">${esc(k)}</label>
+              <label for="bAlloc_${idx}" style="display:flex; align-items:center; gap:2px;">${esc(k)} <button type="button" class="info-dot-btn" data-info-budget="${esc(k)}" aria-label="Info about ${esc(k)}" title="What this budget does">i</button></label>
               <strong class="tabular text-gold" id="bAllocVal_${idx}">${v}%</strong>
             </div>
             <input type="range" id="bAlloc_${idx}" data-alloc-key="${esc(k)}" data-alloc-idx="${idx}" min="0" max="60" value="${v}" style="accent-color:var(--gold); width:100%;" />
-          </div>`).join('')}
+            <div class="impact-line ${d.cls}" id="bAllocImp_${idx}">${esc(d.text)}</div>
+          </div>`;
+        }).join('')}
         ${/opposition/i.test(state.role || '')
           ? `<div class="card-inset text-xs text-dim mt-2" style="text-align:center;">🔒 <strong>Opposition Mode:</strong> Ruling government controls the national budget. Win an election or No-Confidence Vote to enact budgets.</div>`
           : `<button type="button" class="btn btn-gold btn-sm btn-block mt-2" id="btnApplyBudget">Apply Edited Budget</button>`}
@@ -4868,15 +4969,19 @@
             ${/opposition/i.test(state.role || '') ? '' : `<button type="button" class="text-gold text-xs" style="font-weight:700;" id="btnAddTaxLine">+ Add Tax</button>`}
           </div>
         </div>
-        <div class="text-xs text-dim mb-2">Tax alcohol, cigarettes, drugs, fuel, luxury goods, gambling, or add your own consumable tax. Higher rates raise revenue but may trim approval.</div>
-        ${Object.entries(state.consumableTaxes || {}).map(([k, v], idx) => `
+        <div class="text-xs text-dim mb-2">Tax alcohol, cigarettes, drugs, fuel, luxury goods, gambling, or add your own consumable tax. Tap <strong>i</strong> to see what each change does and what could happen.</div>
+        ${Object.entries(state.consumableTaxes || {}).map(([k, v], idx) => {
+          const td = formatTaxDelta(k, Number(v));
+          return `
           <div class="mb-2">
             <div class="row-between text-xs">
-              <label for="cTax_${idx}">${esc(k)}</label>
+              <label for="cTax_${idx}" style="display:flex; align-items:center; gap:2px;">${esc(k)} <button type="button" class="info-dot-btn" data-info-tax="${esc(k)}" aria-label="Info about ${esc(k)}" title="What this tax does">i</button></label>
               <strong class="tabular text-gold" id="cTaxVal_${idx}">${v}%</strong>
             </div>
             <input type="range" id="cTax_${idx}" data-ctax-key="${esc(k)}" data-ctax-idx="${idx}" min="0" max="100" value="${v}" style="accent-color:#34d399; width:100%;" ${/opposition/i.test(state.role || '') ? 'disabled' : ''} />
-          </div>`).join('')}
+            <div class="impact-line ${td.cls}" id="cTaxImp_${idx}">${esc(td.text)}</div>
+          </div>`;
+        }).join('')}
         ${/opposition/i.test(state.role || '') ? '' : `<button type="button" class="btn btn-gold btn-sm btn-block mt-2" id="btnApplyConsumableTaxes">Apply Excise Taxes</button>`}
       </div>
 
@@ -6237,14 +6342,35 @@
         'Policing & Justice': 6,
         'Environment & Climate': 4,
         'Housing & Urban Dev': 5,
-        'Foreign Aid & Diplomacy': 3
+        'Foreign Aid & Diplomacy': 3,
+        'Higher Ed & Universities': 4,
+        'Railways & Public Transit': 4,
+        'Courts & Prisons': 3,
+        'Intelligence & Cyber': 3,
+        'Digital, AI & Telecoms': 3,
+        'Science & R&D Grants': 3,
+        'Border & Immigration': 3,
+        'Small Business & Industry': 4,
+        'Debt Interest & Reserves': 5,
+        'Local Councils & Regions': 4,
+        'Disaster & Emergency Relief': 2,
+        'Tourism, Arts & Culture': 1,
+        'Sports & Youth Programs': 1,
+        'Child & Family Support': 3
       };
-      if (!state.budget._pmExpanded) {
+      if (!state.budget._pmExpandedV2) {
         Object.entries(defaults).forEach(([k, v]) => {
           if (state.budget.alloc[k] === undefined) state.budget.alloc[k] = v;
         });
         state.budget._pmExpanded = true;
+        state.budget._pmExpandedV2 = true;
       }
+      if (!state.budget._baselineAlloc) {
+        state.budget._baselineAlloc = { ...state.budget.alloc };
+      }
+    }
+    if (state.consumableTaxes && !state._baselineConsumableTaxes) {
+      state._baselineConsumableTaxes = { ...state.consumableTaxes };
     }
     if (isOppositionMode()) ensureOppositionState();
   }
@@ -8402,6 +8528,12 @@
         state.budget.alloc[key] = val;
         const valEl = document.getElementById(`bAllocVal_${idx}`);
         if (valEl) valEl.textContent = `${val}%`;
+        const impEl = document.getElementById(`bAllocImp_${idx}`);
+        if (impEl) {
+          const d = formatBudgetDelta(key, val);
+          impEl.className = `impact-line ${d.cls}`;
+          impEl.textContent = d.text;
+        }
         refreshBudgetTotal();
       };
     });
@@ -8431,6 +8563,7 @@
       state.budget.held = false;
       state.budget.lastEditedTurn = state.turn;
       const tot = Object.values(state.budget.alloc).reduce((a, b) => a + Number(b), 0);
+      state.budget._baselineAlloc = { ...state.budget.alloc };
       applyFx({ approval: state.budget.taxRate > 42 ? -2 : state.budget.taxRate < 30 ? 2 : 0 }, `Budget Updated (Tax ${state.budget.taxRate}%, Alloc ${tot}%)`);
       saveState(); render(); showToast(`Budget saved (${tot}% allocated) — holds next turns`);
     };
@@ -8455,6 +8588,12 @@
         state.consumableTaxes[key] = val;
         const valEl = document.getElementById(`cTaxVal_${idx}`);
         if (valEl) valEl.textContent = `${val}%`;
+        const impEl = document.getElementById(`cTaxImp_${idx}`);
+        if (impEl) {
+          const td = formatTaxDelta(key, val);
+          impEl.className = `impact-line ${td.cls}`;
+          impEl.textContent = td.text;
+        }
         const rev = (Object.values(state.consumableTaxes).reduce((a,b)=>a+Number(b),0) * 0.025).toFixed(1);
         const badge = document.getElementById('sinTaxRevBadge');
         if (badge) badge.textContent = `Est. +${state.currency}${rev}B/turn`;
@@ -8468,9 +8607,46 @@
       const totalPct = Object.values(state.consumableTaxes).reduce((a,b)=>a+Number(b),0);
       const rev = Number((totalPct * 0.025).toFixed(1));
       const appDelta = totalPct > 240 ? -2 : totalPct > 180 ? -1 : 0;
+      state._baselineConsumableTaxes = { ...state.consumableTaxes };
       applyFx({ treasury: rev, approval: appDelta }, `Excise Taxes Updated (+${state.currency}${rev}B est. revenue)`);
       saveState(); render(); showToast(`Excise taxes applied (+${state.currency}${rev}B)`);
     };
+
+    // Info buttons (departments, shadow ministries, budget lines, excise taxes)
+    document.querySelectorAll('[data-info-dept]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const d = (state.depts || []).find(x => x.id === btn.dataset.infoDept);
+        if (d) openInfoModal(d.name, getDeptInfo(d));
+      };
+    });
+    document.querySelectorAll('[data-info-sm]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const sm = state.opp?.shadowMinisters?.[Number(btn.dataset.infoSm)];
+        if (sm) openInfoModal(`Shadow ${sm.ministry}`, {
+          does: `Tracks ruling ${sm.rival} and exploits the flashpoint "${sm.issue}".`,
+          raise: 'Expose Scandal drops PM approval and raises Street Power.',
+          cut: 'Ignoring this ministry leaves the ruling minister unchecked.',
+          risk: 'Exposing scandals raises your Exposure / Heat slightly.',
+          who: `${sm.rival} · Voters · Opposition Press`
+        });
+      };
+    });
+    document.querySelectorAll('[data-info-budget]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const k = btn.dataset.infoBudget;
+        openInfoModal(k, getBudgetInfo(k));
+      };
+    });
+    document.querySelectorAll('[data-info-tax]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const k = btn.dataset.infoTax;
+        openInfoModal(`${k} Tax`, getExciseTaxInfo(k));
+      };
+    });
 
     document.querySelectorAll('[data-bill-id]').forEach(b => {
       b.onclick = () => {
