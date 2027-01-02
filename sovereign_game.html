@@ -2539,6 +2539,7 @@
   let currentView = 'home';
   let activeChatId = null;
   let trayFilter = 'All';
+  let showAllTray = false;
   let toastTimer = null;
 
   const SAVE_META_KEY = 'sovereign_game_save_meta_v1';
@@ -3035,7 +3036,7 @@
         ageWeeks: 0
       });
     }
-    if (state.inTray.length > 24) state.inTray = state.inTray.slice(0, 24);
+    if (state.inTray.length > 60) state.inTray = state.inTray.slice(0, 60);
 
     // Fresh situation-aware Weekly Intelligence Report
     state.weeklyIntel = generateWeeklyIntelReport();
@@ -3854,15 +3855,14 @@
             return `<button type="button" class="pill" data-tray-filter="${f}" aria-pressed="${trayFilter===f}">${f}${f==='All'||f==='Urgent'?` (${cnt})`:''}</button>`;
           }).join('')}
         </div>
-        ${filteredTray.slice(0, 10).map(item => {
+        ${(showAllTray ? filteredTray : filteredTray.slice(0, 10)).map(item => {
           const needsReply = item.replyRequired && !item.replied;
           const isReplied = item.replyRequired && item.replied;
           const isNewItem = item.age === 'new' || item.age === 'now';
-          const hasChoices = Array.isArray(item.choices) && item.choices.length > 0;
-          const cls = needsReply ? 'reply-needed interactive' : isReplied ? 'replied interactive' : hasChoices ? 'interactive' : (item.tag==='URGENT'?'urgent':item.tag==='OUTCOME'?'outcome':'');
+          const cls = needsReply ? 'reply-needed interactive' : isReplied ? 'replied interactive' : `interactive ${item.tag==='URGENT'?'urgent':item.tag==='OUTCOME'?'outcome':''}`;
           const tagCls = isReplied ? 'replied' : item.tag.toLowerCase();
           return `
-            <div class="tray-item ${cls}" ${hasChoices ? `data-open-tray="${esc(item.id)}" role="button" tabindex="0"` : ''}>
+            <div class="tray-item ${cls}" data-open-tray="${esc(item.id)}" role="button" tabindex="0">
               <div class="tray-top">
                 <div class="row" style="gap:5px; flex-wrap:wrap; align-items:center;">
                   ${(needsReply || isNewItem) ? '<span class="tab-dot"></span>' : ''}
@@ -3875,10 +3875,11 @@
               <div class="tray-title">${esc(item.title)}</div>
               <div class="row-between" style="gap:8px; align-items:flex-end;">
                 <div class="tray-meta">${esc(item.meta)}</div>
-                ${needsReply ? `<span class="tap-hint">👆 Tap to reply</span>` : ''}
+                ${needsReply ? `<span class="tap-hint">👆 Tap to reply</span>` : `<span class="text-xs text-dim" style="white-space:nowrap;">Read →</span>`}
               </div>
             </div>`;
         }).join('') || '<div class="text-xs text-dim">No files in this category.</div>'}
+        ${filteredTray.length > 10 ? `<button type="button" class="btn btn-sm btn-block mt-2" id="btnToggleAllTray">${showAllTray ? 'Show Latest 10' : `Show All Past Events (${filteredTray.length})`}</button>` : ''}
       </div>`;
 
     return `
@@ -6956,10 +6957,30 @@
       el.onclick = () => { trayFilter = el.dataset.trayFilter; render(); };
     });
 
+    const btnAllTray = document.getElementById('btnToggleAllTray');
+    if (btnAllTray) btnAllTray.onclick = () => { showAllTray = !showAllTray; render(); };
+
     document.querySelectorAll('[data-open-tray]').forEach(el => {
       el.onclick = () => {
         const item = (state.inTray || []).find(x => x.id === el.dataset.openTray);
-        if (!item || !Array.isArray(item.choices) || !item.choices.length) return;
+        if (!item) return;
+        const hasChoices = Array.isArray(item.choices) && item.choices.length > 0;
+        if (!hasChoices) {
+          openActionDialog(
+            '📜 Event Record',
+            `<div class="row wrap mb-2" style="gap:6px;">
+               <span class="tray-tag ${item.tag==='URGENT'?'urgent':item.tag.toLowerCase()}">${esc(item.tag)}</span>
+               ${item.sender ? `<span class="text-xs text-dim">· ${esc(item.sender)}</span>` : ''}
+               <span class="text-xs text-dim" style="margin-left:auto;">${esc(item.age || 'past')}</span>
+             </div>
+             <div style="font-size:15px; font-weight:800; color:#fff; margin-bottom:8px;">${esc(item.title)}</div>
+             <p style="font-size:13px; color:#d1d5db; line-height:1.5; margin-bottom:10px;">${esc(item.body || item.meta || 'Event logged in official state archive.')}</p>
+             ${item.chosenLabel ? `<div class="card-inset"><strong class="text-emerald">✓ Decision:</strong> <span class="text-xs">${esc(item.chosenLabel)}</span></div>` : `<div class="card-inset text-xs text-dim">Logged in your campaign history (${esc(item.cat || 'Archive')}).</div>`}`,
+            `<button type="button" class="btn btn-gold btn-sm" data-close-dlg="dlgAction">Close</button>`,
+            () => {}
+          );
+          return;
+        }
         const bodyHtml = `
           <div class="row wrap mb-2" style="gap:6px;">
             <span class="tray-tag ${item.tag==='URGENT'?'urgent':item.tag.toLowerCase()}">${esc(item.tag)}</span>
