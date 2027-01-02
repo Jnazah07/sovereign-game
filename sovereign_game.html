@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="SOVEREIGN" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="./icon.svg" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0b0d'/%3E%3Cpath d='M32 10l6 14 15 2-11 10 3 15-13-7-13 7 3-15-11-10 15-2z' fill='%23d4af63'/%3E%3C/svg%3E" />
 <style>
   /* ========== RESET & TOKENS ========== */
@@ -5310,6 +5312,13 @@
         <div class="map-hero-sub">Borders, frontlines, blockades, supply routes, and election map</div>
       </div>
 
+      ${((state.opp?.foreignDebt || []).length > 0) ? `
+      <div class="card card-red" id="foreignIOUCard">
+        <div class="card-label"><span>🌐 Foreign Backer IOUs (${state.opp.foreignDebt.length})</span><button type="button" class="btn btn-gold btn-sm" id="btnResolveIOUs">Settle / Refuse</button></div>
+        <div class="text-xs text-dim mb-1">Powers that backed you in Opposition now demand concessions (bases, trade deals, or UN votes).</div>
+        <div class="row wrap" style="gap:5px;">${state.opp.foreignDebt.map(d => `<span class="chip chip-red">${esc(d)}</span>`).join('')}</div>
+      </div>` : ''}
+
       <div class="card card-gold" id="ideologyCard">
         <div class="card-label">
           <span>🧭 National Ideology &amp; System</span>
@@ -6282,6 +6291,10 @@
           const partnerKey = document.getElementById('pactPartner').value;
           const partnerName = COUNTRIES[partnerKey]?.name || partnerKey;
           if (!name) return;
+          if (selected.cost < 0 && state.stats.treasury < Math.abs(selected.cost)) {
+            showToast(`Need ${state.currency}${Math.abs(selected.cost)}B in Treasury.`); return;
+          }
+          if (!canUseTurnAction('modal_pact', 'New Pact')) return;
           state.alliances.push({ id: 'a_' + Date.now(), name: `${name} (${partnerKey})`, type: 'Custom Pact', status: 'Active', cohesion: 85 });
           applyFx({ treasury: selected.cost, leaderRel: 6, approval: 1 }, `Signed Pact: ${name} with ${partnerName}`);
           state.headlines.unshift(`DIPLOMACY: ${state.countryName} signs “${name}” with ${partnerName}.`);
@@ -6332,6 +6345,10 @@
           };
         });
         document.getElementById('btnDoCo').onclick = () => {
+          if (selected.cost < 0 && state.stats.treasury < Math.abs(selected.cost)) {
+            showToast(`Need ${state.currency}${Math.abs(selected.cost)}B in Treasury.`); return;
+          }
+          if (!canUseTurnAction('modal_covert', 'Authorize Covert Op')) return;
           const cKey = document.getElementById('coCountry').value;
           const isDom = cKey === state.countryKey || !!selected.domestic;
           const cName = isDom ? `${state.countryName} (Domestic)` : (COUNTRIES[cKey]?.name || cKey);
@@ -7913,6 +7930,10 @@
           };
         });
         document.getElementById('btnSignTrade').onclick = () => {
+          if (sel.cost < 0 && state.stats.treasury < Math.abs(sel.cost)) {
+            showToast(`Need ${state.currency}${Math.abs(sel.cost)}B in Treasury.`); return;
+          }
+          if (!canUseTurnAction('modal_trade', 'Trade Deal')) return;
           const ck = document.getElementById('tradeCountry').value;
           const cName = COUNTRIES[ck]?.name || ck;
           const name = document.getElementById('tradeCustom').value.trim() || sel.name;
@@ -8070,6 +8091,10 @@
         renderBody(dlg);
         document.getElementById('bldCat').onchange = (e) => { cat = e.target.value; renderBody(dlg); };
         document.getElementById('btnStartBuild').onclick = () => {
+          if (sel.cost < 0 && state.stats.treasury < Math.abs(sel.cost)) {
+            showToast(`Need ${state.currency}${Math.abs(sel.cost)}B in Treasury.`); return;
+          }
+          if (!canUseTurnAction('modal_build', 'Construction Project')) return;
           const name = document.getElementById('bldCustomName').value.trim() || sel.name;
           const turns = clamp(parseInt(document.getElementById('bldTurns').value, 10) || 3, 2, 8);
           state.projects.unshift({ id: 'pj_' + Date.now(), name, cat, turns });
@@ -8334,6 +8359,9 @@
         dlg.querySelectorAll('[data-grp-choice]').forEach(btn => {
           btn.onclick = () => {
             const c = btn.dataset.grpChoice;
+            if (c === 'concede' && state.stats.treasury < 1.0) { showToast(`Need ${state.currency}1.0B in Treasury.`); return; }
+            if (c === 'negotiate' && state.stats.treasury < 0.2) { showToast(`Need ${state.currency}0.2B in Treasury.`); return; }
+            if (!canUseTurnAction(`grp_${g.id}`, g.name)) return;
             if (c === 'concede') {
               g.sat = clamp(g.sat + 18, 5, 100);
               applyFx({ treasury: -1.0, approval: 2, loyalty: 2 }, `Conceded to ${g.name}`);
@@ -9532,8 +9560,20 @@
           saveState(); render(); showToast(`Blocked! Needs ${need}/${state.stats.totalSeats} loyal seats`);
           return;
         }
+        // Bicameral Upper House / Supreme Court Judicial Review check
+        const parl = COUNTRY_PARLIAMENTS[state.countryKey];
+        const hasUpper = parl && /senate|lords|upper|council|rajya/i.test(parl.chambers || '');
+        const courtRisk = (state.traits?.integrity || 6) < 4 ? 0.30 : (state.stats.loyalMPs < need + 8 ? 0.16 : 0.05);
+        if (hasUpper && Math.random() < courtRisk) {
+          applyFx({ approval: -1, tension: 3 }, `Upper House / Court Review Delayed: ${bill.name}`);
+          logTimeline('Judiciary', `Supreme Court / Upper House referred “${bill.name}” back for amendment.`);
+          state.headlines.unshift(`CONSTITUTIONAL CHECK: Upper House / Court pauses “${bill.name}” for review!`);
+          saveState(); render(); showToast('Paused by Upper House / Judicial Review!');
+          return;
+        }
         bill.status = 'Passed';
         applyFx({ ...bill.fx, treasury: bill.cost }, `Bill Passed: ${bill.name}`);
+        logTimeline('Law', `Enacted “${bill.name}” after parliamentary passage.`);
         saveState(); render(); showToast(`Passed: ${bill.name}`);
       };
     });
@@ -9551,6 +9591,47 @@
     });
 
     // World
+    const btnIOU = document.getElementById('btnResolveIOUs');
+    if (btnIOU) btnIOU.onclick = () => {
+      ensureOppositionState();
+      const list = state.opp?.foreignDebt || [];
+      if (!list.length) return;
+      openActionDialog(
+        '🌐 Foreign Backer IOUs',
+        `<div class="text-xs text-dim mb-2">Choose how to handle each foreign demand from your Opposition backers:</div>
+         <div style="display:flex; flex-direction:column; gap:7px;">
+           ${list.map((d, i) => `
+             <div class="card-inset">
+               <div style="font-size:12px; font-weight:700; margin-bottom:5px;">${esc(d)}</div>
+               <div class="row wrap" style="gap:6px;">
+                 <button type="button" class="btn btn-gold btn-sm" data-iou-act="${i}:pay">Pay Concession (-${state.currency}2.5B)</button>
+                 <button type="button" class="btn btn-red btn-sm" data-iou-act="${i}:refuse">Refuse (+Tension)</button>
+               </div>
+             </div>`).join('')}
+         </div>`,
+        `<button type="button" class="btn btn-sm" data-close-dlg="dlgAction">Close</button>`,
+        (dlg) => {
+          dlg.querySelectorAll('[data-iou-act]').forEach(btn => {
+            btn.onclick = () => {
+              const [iStr, act] = btn.dataset.iouAct.split(':');
+              const idx = Number(iStr);
+              const label = state.opp.foreignDebt[idx];
+              if (!label) return;
+              if (act === 'pay') {
+                if (state.stats.treasury < 2.5) { showToast(`Need ${state.currency}2.5B in Treasury.`); return; }
+                applyFx({ treasury: -2.5, leaderRel: 5 }, `Settled Foreign IOU: ${label}`);
+                logTimeline('Diplomacy', `Settled foreign concession for ${label}.`);
+              } else {
+                applyFx({ tension: 8, leaderRel: -8, approval: 2 }, `Refused Foreign IOU: ${label}`);
+                logTimeline('Diplomacy', `Refused foreign demand from ${label} (+Tension, +Sovereignty approval).`);
+              }
+              state.opp.foreignDebt.splice(idx, 1);
+              dlg.close(); saveState(); render(); showToast(act === 'pay' ? 'IOU settled.' : 'Demand refused!');
+            };
+          });
+        }
+      );
+    };
     const btnMap = document.getElementById('btnOpenStrategicMap');
     if (btnMap) btnMap.onclick = () => openMapDialog('strategic');
     const btnElecMap = document.getElementById('btnOpenElectionMap');
@@ -11335,6 +11416,15 @@
       setTimeout(() => {
         if (aiGM.status === 'idle') loadLocalAiGM();
       }, 900);
+    }
+  } catch (_) {}
+
+  // Register offline PWA Service Worker only on http/https (avoids file:// errors)
+  try {
+    if (/^https?:/.test(window.location.protocol) && 'serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
     }
   } catch (_) {}
 })();
