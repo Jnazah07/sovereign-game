@@ -4556,7 +4556,9 @@
             </div>
             <input type="range" id="bAlloc_${idx}" data-alloc-key="${esc(k)}" data-alloc-idx="${idx}" min="0" max="60" value="${v}" style="accent-color:var(--gold); width:100%;" />
           </div>`).join('')}
-        <button type="button" class="btn btn-gold btn-sm btn-block mt-2" id="btnApplyBudget">Apply Edited Budget</button>
+        ${/opposition/i.test(state.role || '')
+          ? `<div class="card-inset text-xs text-dim mt-2" style="text-align:center;">🔒 <strong>Opposition Mode:</strong> Ruling government controls the national budget. Win an election or No-Confidence Vote to enact budgets.</div>`
+          : `<button type="button" class="btn btn-gold btn-sm btn-block mt-2" id="btnApplyBudget">Apply Edited Budget</button>`}
       </div>
 
       <div class="card">
@@ -4564,7 +4566,7 @@
           <span>Parliamentary Legislation</span>
           <div class="row" style="gap:8px; align-items:center;">
             <span class="green-text">${state.stats.loyalMPs}/${state.stats.totalSeats} Loyal</span>
-            <button type="button" class="btn btn-gold btn-sm" id="btnDraftDirectiveLaw">+ Draft Directive Law</button>
+            ${/opposition/i.test(state.role || '') ? '' : `<button type="button" class="btn btn-gold btn-sm" id="btnDraftDirectiveLaw">+ Draft Directive Law</button>`}
           </div>
         </div>
         ${state.bills.map(b => {
@@ -4768,10 +4770,18 @@
              </div>`}
       </div>` : ''}
 
-      <div class="card">
-        <div class="card-label"><span>Covert Ops (${state.covertOps.length})</span></div>
+      <div class="card" id="covertOpsCard">
+        <div class="card-label" style="align-items:center; flex-wrap:wrap; gap:6px;">
+          <span>Covert Ops (${state.covertOps.length})</span>
+          <span class="gold-text">Internal &amp; External</span>
+        </div>
+        <div class="two-grid mb-2" style="gap:6px;">
+          <button type="button" class="btn btn-sm btn-cyan" id="btnLaunchInternalIntel">🏠 Launch Internal Intel</button>
+          <button type="button" class="btn btn-sm btn-red" id="btnLaunchExternalOp">🌍 Launch External Op</button>
+        </div>
         ${state.covertOps.map(op => {
           const isDorm = op.status === 'Dormant';
+          const isDom = !!op.domestic || op.targetCountry === state.countryKey;
           const barCls = isDorm ? 'bar-cyan' : op.risk > 20 ? 'bar-striped' : 'bar-red';
           const tgtLabel = op.targetCountry ? `${COUNTRIES[op.targetCountry]?.flag || '🌍'} ${COUNTRIES[op.targetCountry]?.name || op.targetCountry}` : esc(op.target || 'Unassigned');
           return `
@@ -4783,6 +4793,7 @@
                 </span>
               </div>
               <div class="row wrap mt-1" style="gap:6px; align-items:center;">
+                <span class="badge ${isDom?'badge-cyan':'badge-red'}" style="font-size:9px;">${isDom?'🏠 Internal':'🌍 External'}</span>
                 <span class="badge badge-gold" style="font-size:9.5px;">🎯 Target: ${tgtLabel}</span>
                 <span class="text-xs text-dim">Status: ${esc(op.status)} · Yield: ${esc(op.yield)}</span>
               </div>
@@ -4793,6 +4804,10 @@
               </div>
             </div>`;
         }).join('')}
+        <div class="row mt-2" style="gap:6px;">
+          <input id="covertDirectiveInput" type="text" class="input" placeholder="Covert op directive (internal or external)…" />
+          <button type="button" class="btn btn-gold btn-sm" id="btnCovertDirectiveSend">Send</button>
+        </div>
       </div>
 
       <div class="card">
@@ -4862,22 +4877,6 @@
         <div class="row" style="gap:6px;">
           <input id="oppDirectiveInput" type="text" class="input" placeholder="Opposition directive (e.g. boycott budget, rally capital)…" />
           <button type="button" class="btn btn-gold btn-sm" id="btnOppDirectiveSend">Send</button>
-        </div>
-      </div>
-
-      <div class="card" id="oppPmOptionsCard">
-        <div class="card-label">
-          <span>👑 PM / Executive Options</span>
-          <span class="badge badge-cyan">Full Access</span>
-        </div>
-        <div class="text-xs text-dim mb-2">Even from Opposition, you can inspect and exercise parliamentary &amp; executive options across the state:</div>
-        <div class="two-grid mb-2" style="gap:6px;">
-          <button type="button" class="btn btn-sm" data-jump="bills">⚖ Bills &amp; Directive Law</button>
-          <button type="button" class="btn btn-sm" data-jump="cabinet">👥 Cabinet &amp; Whip</button>
-          <button type="button" class="btn btn-sm" data-jump="depts">🏛 Ministries &amp; Budget</button>
-          <button type="button" class="btn btn-sm" data-jump="intel">🕶 Intel &amp; Military</button>
-          <button type="button" class="btn btn-sm" data-jump="world">🌍 World &amp; Treaties</button>
-          <button type="button" class="btn btn-sm btn-gold" id="btnClaimPmOffice">👑 Take PM Office</button>
         </div>
       </div>
 
@@ -7350,12 +7349,6 @@
       render();
       executeDirective(`OPPOSITION LEADER DIRECTIVE (${state.countryName}, ${state.party}): ${txt}`);
     };
-    const btnClaimPm = document.getElementById('btnClaimPmOffice');
-    if (btnClaimPm) btnClaimPm.onclick = () => {
-      state.role = 'Head of Government';
-      state.headlines.unshift(`POWER SHIFT: ${state.leaderName || state.party} takes office as Head of Government in ${state.countryName}!`);
-      saveState(); currentView = 'home'; render(); showToast('Now serving as Head of Government!');
-    };
 
     // R&D New Research button
     const btnNewRnd = document.getElementById('btnNewRnd');
@@ -7475,6 +7468,19 @@
     // Intel covert & military
     const btnNewOp = document.getElementById('btnNewCovertOp');
     if (btnNewOp) btnNewOp.onclick = () => openCovertOpModal('');
+    const btnLaunchInt = document.getElementById('btnLaunchInternalIntel');
+    if (btnLaunchInt) btnLaunchInt.onclick = () => openCovertOpModal(state.countryKey);
+    const btnLaunchExt = document.getElementById('btnLaunchExternalOp');
+    if (btnLaunchExt) btnLaunchExt.onclick = () => openCovertOpModal(state.countryKey === 'IR' ? 'RU' : 'IR');
+    const btnCoDir = document.getElementById('btnCovertDirectiveSend');
+    if (btnCoDir) btnCoDir.onclick = () => {
+      const inp = document.getElementById('covertDirectiveInput');
+      const txt = inp ? inp.value.trim() : '';
+      if (!txt) return;
+      currentView = 'chat';
+      render();
+      executeDirective(`COVERT OPERATIONS DIRECTIVE (${state.countryName}): ${txt}`);
+    };
     document.querySelectorAll('[data-co-act]').forEach(b => {
       b.onclick = () => {
         const op = state.covertOps.find(x => x.id === b.dataset.coId);
