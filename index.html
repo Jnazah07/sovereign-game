@@ -4487,11 +4487,34 @@
 
   function renderAssemblyCard() {
     const p = COUNTRY_PARLIAMENTS[state.countryKey] || { name: `${state.countryName} National Assembly`, chambers: `Parliament (${state.stats.totalSeats} seats)`, note: state.hq };
-    const loyal = state.stats.loyalMPs;
+    const isOpp = /opposition/i.test(state.role || '');
     const total = Math.max(1, state.stats.totalSeats);
+    const needSeats = Math.ceil(total * (state.governance?.passThreshold ?? 0.5));
+    const loyal = state.stats.loyalMPs;
+    if (isOpp) {
+      const yourSeats = loyal >= needSeats ? Math.max(1, total - loyal) : loyal;
+      const govSeats = Math.max(0, total - yourSeats);
+      const govPct = Math.round((govSeats / total) * 100);
+      return `
+        <div class="card card-gold" id="assemblyCard">
+          <div class="card-label">
+            <span>🏛 ${esc(p.name)}</span>
+            <span class="badge badge-gold">Opposition Bench</span>
+          </div>
+          <div class="text-xs text-dim mb-2">${esc(p.chambers)} · ${esc(p.note)}</div>
+          <div style="display:flex; height:11px; border-radius:99px; overflow:hidden; background:#1f2937; margin-bottom:6px;">
+            <div style="width:${govPct}%; background:linear-gradient(90deg,#b91c1c,#ef4444);"></div>
+            <div style="flex:1; background:linear-gradient(90deg,#b89140,#f5d88c);"></div>
+          </div>
+          <div class="row-between text-xs">
+            <span class="text-red"><strong>Ruling Gov:</strong> ${govSeats} (${govPct}%)</span>
+            <span class="text-dim">Majority: <strong>${needSeats}</strong></span>
+            <span class="text-gold"><strong>Your Bloc:</strong> ${yourSeats}</span>
+          </div>
+        </div>`;
+    }
     const opp = Math.max(0, total - loyal);
     const loyalPct = Math.round((loyal / total) * 100);
-    const needSeats = Math.ceil(total * (state.governance?.passThreshold ?? 0.5));
     const hasMaj = loyal >= needSeats;
     return `
       <div class="card card-gold" id="assemblyCard">
@@ -4514,6 +4537,7 @@
 
   function renderBills() {
     ensureStrategicState();
+    const isOpp = /opposition/i.test(state.role || '');
     const gov = state.governance || {
       constitution: 'Active Charter',
       system: 'Sovereign State',
@@ -4529,6 +4553,8 @@
     const canPass = bloodEngine
       ? bloodEngine.sovereign_can_pass_bill(state.stats.loyalMPs, state.stats.totalSeats, threshPct) === 1
       : state.stats.loyalMPs >= needSeats;
+    const oppYourSeats = state.stats.loyalMPs >= needSeats ? Math.max(1, state.stats.totalSeats - state.stats.loyalMPs) : state.stats.loyalMPs;
+    const oppGovSeats = Math.max(0, state.stats.totalSeats - oppYourSeats);
     const allocEntries = Object.entries(state.budget.alloc);
     const allocTotal = allocEntries.reduce((a, [,v]) => a + Number(v), 0);
     return `
@@ -4543,14 +4569,18 @@
       <div class="card card-gold">
         <div class="card-label">
           <span>⚖ Constitution &amp; Legal System</span>
-          <span class="badge ${canPass?'badge-emerald':'badge-red'}">${canPass?'Quorum Met':'Short of Majority'}</span>
+          ${isOpp
+            ? `<span class="badge badge-gold">Opposition Seat</span>`
+            : `<span class="badge ${canPass?'badge-emerald':'badge-red'}">${canPass?'Quorum Met':'Short of Majority'}</span>`}
         </div>
         <div style="font-size:13px; font-weight:800; color:var(--gold-bright);">${esc(gov.constitution)}</div>
         <div class="row wrap mt-2">
           <span class="chip chip-cyan">${esc(gov.system)}</span>
           <span class="chip">${esc(gov.legalSystem)}</span>
         </div>
-        <div class="text-xs text-dim mt-2"><strong>Passage Rule:</strong> ${esc(gov.vetoRule)} · Needs <strong class="tabular">${needSeats}</strong>/${state.stats.totalSeats} loyal seats (You have <strong class="tabular ${canPass?'text-emerald':'text-red'}">${state.stats.loyalMPs}</strong>).</div>
+        ${isOpp
+          ? `<div class="text-xs text-dim mt-2"><strong>Passage Rule:</strong> ${esc(gov.vetoRule)} · Needs <strong class="tabular">${needSeats}</strong>/${state.stats.totalSeats} seats (Your Opposition bloc has <strong class="tabular text-gold">${oppYourSeats}</strong>; ruling gov holds <strong class="tabular text-red">${oppGovSeats}</strong>).</div>`
+          : `<div class="text-xs text-dim mt-2"><strong>Passage Rule:</strong> ${esc(gov.vetoRule)} · Needs <strong class="tabular">${needSeats}</strong>/${state.stats.totalSeats} loyal seats (You have <strong class="tabular ${canPass?'text-emerald':'text-red'}">${state.stats.loyalMPs}</strong>).</div>`}
         <div class="divider"></div>
         <ul style="padding-left:16px; display:flex; flex-direction:column; gap:5px; font-size:11.5px; color:#d1d5db;">
           ${(gov.rules || []).map(r => `<li>${esc(r)}</li>`).join('')}
