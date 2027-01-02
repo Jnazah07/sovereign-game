@@ -212,7 +212,7 @@
   .app-header {
     background: var(--bg-header);
     backdrop-filter: blur(12px);
-    padding: 12px 14px 8px;
+    padding: 9px 12px 7px;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
     z-index: 20;
@@ -220,12 +220,12 @@
   .header-row {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 10px;
   }
   .gear-btn {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
     background: #17191d;
     border: 1px solid var(--border-gold-soft);
     display: grid;
@@ -237,9 +237,9 @@
   .gear-btn:hover { color: var(--gold-bright); border-color: var(--border-gold); }
   .header-meta { min-width: 0; flex: 1; }
   .header-eyebrow {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--text-dim);
     white-space: nowrap;
@@ -247,9 +247,9 @@
     text-overflow: ellipsis;
   }
   .header-date {
-    font-size: 12.5px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
     color: var(--gold);
     text-transform: uppercase;
     margin-top: 1px;
@@ -258,12 +258,16 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    margin-top: 7px;
-    padding-left: 49px;
+    gap: 8px;
+    margin-top: 6px;
+    padding-left: 0;
   }
   .header-sub {
-    font-size: 12px;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11px;
     color: var(--text-dim);
     white-space: nowrap;
     overflow: hidden;
@@ -1677,7 +1681,7 @@
         </button>
         <button type="button" class="top-tab hidden" id="tabOpposition" role="tab" data-view="opposition" aria-selected="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 8h14M5 8l-2 6a2 2 0 0 0 4 0L5 8zm14 0l-2 6a2 2 0 0 0 4 0l-2-6z"/></svg>
-          Opposition
+          Opp
         </button>
       </nav>
     </div>
@@ -3724,12 +3728,18 @@
 
   /* ==================== VIEW RENDERERS ==================== */
   function renderHeaderAndNav() {
+    const isOppRole = /opposition/i.test(state.role || '');
     const stepWord = state.settings.timeStep === 'week' ? 'WEEK' : state.settings.timeStep === 'month' ? 'MONTH' : 'QUARTER';
+    const stepShort = state.settings.timeStep === 'week' ? 'W' : state.settings.timeStep === 'month' ? 'M' : 'Q';
+    const shortTitle = isOppRole ? 'OPPOSITION' : (state.titleLabel || 'PM');
+    const shortParty = (state.party || '').toUpperCase().replace(/\s+COALITION$/,'');
     document.getElementById('hdrEyebrow').textContent =
-      `${state.titleLabel} · ${state.party.toUpperCase()} · TERM ${state.term} · ${stepWord} ${state.turn}`;
+      `${shortTitle} · ${shortParty} · T${state.term} · ${stepShort}${state.turn}`;
     document.getElementById('hdrDate').textContent =
       `${state.date.day} ${MONTHS[state.date.month]} ${state.date.year}`;
-    document.getElementById('hdrSub').textContent = state.hq;
+    document.getElementById('hdrSub').textContent = isOppRole
+      ? `Opposition Office · ${COUNTRIES[state.countryKey]?.capital || state.countryName}`
+      : state.hq;
 
     const unreadTotal = state.chats.reduce((acc, c) => acc + (c.unread || 0), 0);
     const badge = document.getElementById('chatBadge');
