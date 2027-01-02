@@ -160,10 +160,11 @@ pub fn election_result(loyal_mps: i32, total_seats: i32) -> i32 {
 
 /// War progress step (0..100): can drop to 0 on heavy counterattack (forcing War Defeat).
 @export("sovereign_war_step")
-pub fn war_step(progress: i32, def_bud: i32, is_nationalist: i32, rand_roll: i32, counter_roll: i32) -> i32 {
+pub fn war_step(progress: i32, def_bud: i32, is_nationalist: i32, op_weapons: i32, rand_roll: i32, counter_roll: i32) -> i32 {
     let def_bonus = if def_bud >= 12 { 5 } else { 0 }
     let nat_bonus = if is_nationalist != 0 { 4 } else { 0 }
-    let gain = 14 + def_bonus + nat_bonus + rand_roll
+    let weap_bonus = clamp_i32(op_weapons * 2, 0, 8)
+    let gain = 14 + def_bonus + nat_bonus + weap_bonus + rand_roll
     clamp_i32(progress + gain - counter_roll, 0, 100)
 }
 
@@ -271,8 +272,8 @@ test "turn simulation helpers" {
 }
 
 test "war, sectors, territories, and credit" {
-    assert war_step(20, 12, 1, 3, 5) == 41
-    assert war_step(5, 6, 0, 0, 30) == 0
+    assert war_step(20, 12, 1, 2, 3, 5) == 45
+    assert war_step(5, 6, 0, 0, 0, 30) == 0
     assert sector_rev_hundredths(100, 20, 1) == 22
     assert territory_rev_tenths(100, 20, 50, 0) == 12
     assert territory_unrest(50, 30, 30, 0) == 57
